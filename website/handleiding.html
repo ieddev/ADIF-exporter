@@ -9,24 +9,24 @@
 </head>
 <body>
 <!-- Onderdeel van de DDAC Exporter-pagina's. Alle pagina's gebruiken ddac-exporter.css en img/ddac-exporter-logo.png.
-     Wilt u alleen de inhoud in een bestaande site plaatsen? Kopieer dan alles binnen <div class="ddac">...</div>. -->
+     Wil je alleen de inhoud in een bestaande site plaatsen? Kopieer dan alles binnen <div class="ddac">...</div>. -->
 <div class="ddac">
 <header class="kop">
 <img src="img/ddac-exporter-logo.png" alt="Logo DDAC Exporter" width="96" height="96">
-<div><h1>DDAC Exporter</h1><p>Van uw eigen WSJT-X-log naar het ContestRobot-bestand voor de DDAC</p></div>
+<div><h1>DDAC Exporter</h1><p>Van je eigen WSJT-X-log naar het ContestRobot-bestand voor de DDAC</p></div>
 </header>
 <nav class="menu" aria-label="DDAC Exporter"><ul class="menu" style="display:contents;list-style:none;margin:0;padding:0"><li><a href="index.html">Over</a></li><li><a href="installatie.html">Installatie</a></li><li><a href="handleiding.html" aria-current="page">Handleiding</a></li><li><a href="faq.html">Veelgestelde vragen</a></li><li><a href="versies.html">Versies</a></li></ul></nav>
 <main>
 
-<h2>In vijf stappen naar uw bestand</h2>
+<h2>In vijf stappen naar je bestand</h2>
 <ol>
-<li><strong>Kies uw logbestand(en).</strong> Klik op <em>Bladeren…</em> of <em>Toevoegen…</em> en kies uw ADIF-log, bijvoorbeeld <code>wsjtx_log.adi</code>. Gebruikt u meer programma's of versies, voeg dan elk bestand toe.</li>
-<li><strong>Kies de contest.</strong> Klik rechts in de kalender op de gewenste contest. Datum, band en tijdvenster worden ingevuld. U kunt ze ook zelf instellen.</li>
-<li><strong>Vul uw gegevens in.</strong> Vul uw roepnaam in (en eventueel de operator). Vermogen en antenne stelt u per band in bij <em>Instellingen</em>. Het programma onthoudt ze.</li>
-<li><strong>Laad &amp; Valideer.</strong> Het programma leest de log, selecteert de QSO's en toont ze in een lijst. Rode regels hebben aandacht nodig. Bovenaan ziet u de score.</li>
+<li><strong>Kies je logbestand(en).</strong> Klik op <em>Bladeren…</em> of <em>Toevoegen…</em> en kies je ADIF-log, bijvoorbeeld <code>wsjtx_log.adi</code>. Gebruik je meer programma's of versies, voeg dan elk bestand toe.</li>
+<li><strong>Kies de contest.</strong> Klik rechts in de kalender op de gewenste contest. Datum, band en tijdvenster worden ingevuld. Je kunt ze ook zelf instellen.</li>
+<li><strong>Vul je gegevens in.</strong> Vul je roepnaam in (en eventueel de operator). Vermogen en antenne stel je per band in bij <em>Instellingen</em>. Het programma onthoudt ze.</li>
+<li><strong>Laad &amp; Valideer.</strong> Het programma leest de log, selecteert de QSO's en toont ze in een lijst. Rode regels hebben aandacht nodig. Bovenaan zie je de score.</li>
 <li><strong>Exporteer.</strong> Het bestand wordt in <code>Documenten\DDAC Exporter</code> gezet. Upload het daarna in de ContestRobot.</li>
 </ol>
-<div class="let-op"><strong>Let op:</strong> verandert u daarna iets (bestand, datum, band of venster), dan is exporteren geblokkeerd tot u opnieuw op <em>Laad &amp; Valideer</em> klikt. Zo weet u zeker dat het bestand bij de getoonde lijst hoort.</div>
+<div class="let-op"><strong>Let op:</strong> verander je daarna iets (bestand, datum, band of venster), dan is exporteren geblokkeerd tot je opnieuw op <em>Laad &amp; Valideer</em> klikt. Zo weet je zeker dat het bestand bij de getoonde lijst hoort.</div>
 
 <h2>Het tijdvenster</h2>
 <p>De DDAC loopt van 19:00 tot 22:00 Nederlandse tijd. Het programma kent de zomer- en wintertijdregels en rekent om naar UTC:</p>
@@ -40,28 +40,28 @@
 <h2>Wat komt er in het bestand?</h2>
 <ul>
 <li>Alleen QSO's binnen het venster en op de gekozen band.</li>
-<li>Gesorteerd op tijd. Uw eigen gegevens (locator, vermogen, antenne) staan in het eerste QSO.</li>
+<li>Gesorteerd op tijd. Je eigen gegevens (locator, vermogen, antenne) staan in het eerste QSO.</li>
 <li>De velden <code>SUBMODE</code> en <code>QSO_COMPLETE</code> blijven behouden. QSO's met <code>QSO_COMPLETE</code> N of NIL tellen niet mee voor de score.</li>
 <li>Band óf frequentie is genoeg. Records waarvan de band niet te bepalen is, worden gemeld.</li>
 </ul>
 
 <h2>De score</h2>
-<p>Score = aantal unieke gewerkte stations × aantal unieke locators (4 tekens). Ontbrekende locators en <code>ZZ00</code> tellen niet mee. De ContestRobot telt exact zo, maar controleert achteraf nog op kruiscontroles; uw score in het programma is daarom een indicatie en kan iets afwijken van de officiële uitslag.</p>
+<p>Score = aantal unieke gewerkte stations × aantal unieke locators (4 tekens). Ontbrekende locators en <code>ZZ00</code> tellen niet mee. De ContestRobot telt exact zo, maar controleert achteraf nog op kruiscontroles; je score in het programma is daarom een indicatie en kan iets afwijken van de officiële uitslag.</p>
 
 <h2>Meerdere logbestanden</h2>
 <p>Elk bestand wordt apart gelezen en daarna samengevoegd. Een QSO dat in twee bestanden voorkomt (zelfde station en band, binnen twee minuten) wordt maar één keer meegenomen. Dubbele QSO's binnen één bestand blijven staan, want die zijn echt gemaakt.</p>
 
 <h2>Instellingen</h2>
 <ul>
-<li><strong>Actieve banden:</strong> vink aan welke banden u gebruikt. Alleen die verschijnen in de bandkeuze en in de kalender.</li>
+<li><strong>Actieve banden:</strong> vink aan welke banden je gebruikt. Alleen die verschijnen in de bandkeuze en in de kalender.</li>
 <li><strong>Per band:</strong> vermogen en antenne.</li>
 </ul>
 
 <h2>Mijn resultaten</h2>
-<p>De knop <em>Mijn resultaten</em> haalt uit de ContestRobot de uitslagen van uw eerdere deelnames op: QSO's, locators en score per contest. Het kan ook uw lokale score ernaast zetten.</p>
+<p>De knop <em>Mijn resultaten</em> haalt uit de ContestRobot de uitslagen van je eerdere deelnames op: QSO's, locators en score per contest. Het kan ook je lokale score ernaast zetten.</p>
 
 <h2>Problemen met internet</h2>
-<p>Kunt u kalender of resultaten niet ophalen? Gebruik <em>Help → Verbindingstest</em>. Die controleert stap voor stap of de computer online is, de server vindt en antwoord krijgt, en meldt waar het misgaat. Het exporteren blijft ook zonder internet gewoon werken.</p>
+<p>Kun je kalender of resultaten niet ophalen? Gebruik <em>Help → Verbindingstest</em>. Die controleert stap voor stap of de computer online is, de server vindt en antwoord krijgt, en meldt waar het misgaat. Het exporteren blijft ook zonder internet gewoon werken.</p>
 <!-- Hier kunnen schermafbeeldingen komen: img/scherm-hoofdvenster.png, img/scherm-kalender.png -->
 
 </main>
