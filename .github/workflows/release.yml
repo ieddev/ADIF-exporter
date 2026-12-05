@@ -1,28 +1,40 @@
-# Bouwt automatisch de Windows-installer en het Linux .deb-pakket.
+# Automatische controle en release.
 #
-# Nieuwe release maken:
-#   1. Verhoog APP_VERSION in ddac_exporter.py en MyAppVersion in DDAC_Exporter_Installer.iss
-#   2. git tag v2026.11-9 && git push origin v2026.11-9      (tag = "v" + APP_VERSION)
-#   3. Na enkele minuten staan beide bestanden onder "Releases".
-# Handmatig testen zonder release: tab Actions -> "Build en release" -> Run workflow
-#   (de bestanden staan dan als "Artifacts" onderaan de run).
+# Werkwijze: wijzigingen lopen via een pull request. Zodra die wordt gemerged
+# naar main en APP_VERSION is verhoogd (in ddac_exporter.py en in
+# DDAC_Exporter_Installer.iss), gebeurt de rest vanzelf:
+#   - Windows-installer (PyInstaller + Inno Setup) en .deb worden gebouwd
+#   - er wordt een release v<APP_VERSION> gemaakt met beide bestanden
+# Is de versie niet verhoogd, dan gebeurt er na de merge niets (alleen controle).
+# Op een pull request draait alleen de controle.
+# Handmatig testen: tab Actions -> "Build en release" -> Run workflow
+#   (bestanden staan dan als "Artifacts" onderaan de run, zonder release).
 name: Build en release
 
 on:
+  pull_request:
   push:
-    tags: ["v*"]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  versie:
+  controle:
     runs-on: ubuntu-latest
     outputs:
       versie: ${{ steps.v.outputs.versie }}
+      nieuw: ${{ steps.v.outputs.nieuw }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Syntaxis
+        run: python -m py_compile ddac_exporter.py ddac_icon.py
       - id: v
         shell: bash
         run: |
@@ -30,13 +42,16 @@ jobs:
           ISS=$(sed -n 's/^#define MyAppVersion "\(.*\)"/\1/p' DDAC_Exporter_Installer.iss)
           echo "APP_VERSION=$APP  MyAppVersion=$ISS"
           [ -n "$APP" ] && [ "$APP" = "$ISS" ] || { echo "::error::Versies in .py en .iss komen niet overeen"; exit 1; }
-          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$APP" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} komt niet overeen met APP_VERSION v$APP"; exit 1
-          fi
           echo "versie=$APP" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$APP" >/dev/null; then
+            echo "nieuw=false" >> "$GITHUB_OUTPUT"; echo "Release v$APP bestaat al: niets te bouwen."
+          else
+            echo "nieuw=true" >> "$GITHUB_OUTPUT"
+          fi
 
   windows:
-    needs: versie
+    needs: controle
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.controle.outputs.nieuw == 'true')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -59,7 +74,8 @@ jobs:
           path: Output/DDAC_Exporter_Setup.exe
 
   linux:
-    needs: versie
+    needs: controle
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.controle.outputs.nieuw == 'true')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -71,8 +87,8 @@ jobs:
           path: ddac-exporter_*_all.deb
 
   release:
-    if: github.ref_type == 'tag'
-    needs: [windows, linux]
+    if: github.event_name == 'push' && needs.controle.outputs.nieuw == 'true'
+    needs: [controle, windows, linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -82,8 +98,8 @@ jobs:
       - name: Release publiceren
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSIE: ${{ needs.controle.outputs.versie }}
         run: |
           ls -R dist
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
-            --title "DDAC Exporter ${GITHUB_REF_NAME#v}" \
-            --notes "Windows: DDAC_Exporter_Setup.exe · Linux: sudo apt install ./ddac-exporter_${GITHUB_REF_NAME#v}_all.deb"
+          gh release create "v$VERSIE" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "DDAC Exporter $VERSIE" --generate-notes
