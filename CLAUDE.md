@@ -1,13 +1,14 @@
 # Werkafspraken voor dit project
 
 De eigenaar (Gert, PD3PAM) wil zelf niets aan de code of de build doen. Alle wijzigingen lopen via Claude;
-de eigenaar geeft alleen nog akkoord door een pull request te mergen.
+de eigenaar geeft alleen nog akkoord (een "ja" in het gesprek), waarna Claude de pull request merget.
 
 ## Regels voor Claude
 
 - Nooit rechtstreeks naar `main` pushen. Altijd een aparte branch (bijv. `claude/<korte-omschrijving>`) en een pull request openen.
 - Zet in de PR-beschrijving, in gewoon Nederlands: wat er verandert, waarom, en hoe het getest is.
-- Mergen doet de eigenaar. Claude merget zelf niet.
+- Claude merget een PR pas nadat de eigenaar daar uitdrukkelijk "ja" voor heeft gezegd, en alleen als de controles groen zijn
+  (via de REST API: `gh api -X PUT repos/ieddev/adif-exporter/pulls/<n>/merge -f merge_method=squash`). Zonder akkoord nooit mergen.
 - Verandert het gedrag van het programma (nieuwe versie)? Verhoog dan op **alle** plekken tegelijk:
   `APP_VERSION` in `ddac_exporter.py`, `MyAppVersion` in `DDAC_Exporter_Installer.iss`, het versienummer in
   `website/` (voettekst en `versies.html`) en `website/wordpress/versies.html`, en de handleiding/introductie in `docs/`.
