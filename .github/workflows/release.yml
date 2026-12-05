@@ -7,8 +7,10 @@
 #   - er wordt een release v<APP_VERSION> gemaakt met beide bestanden
 # Is de versie niet verhoogd, dan gebeurt er na de merge niets (alleen controle).
 # Op een pull request draait alleen de controle.
-# Handmatig testen: tab Actions -> "Build en release" -> Run workflow
-#   (bestanden staan dan als "Artifacts" onderaan de run, zonder release).
+# Handmatig draaien: tab Actions -> "Build en release" -> Run workflow.
+#   Bestaat release v<APP_VERSION> nog niet, dan wordt hij gemaakt (handig om een
+#   verwijderde release opnieuw te bouwen). Bestaat hij al, dan staan de bestanden
+#   alleen als "Artifacts" onderaan de run.
 name: Build en release
 
 on:
@@ -87,7 +89,7 @@ jobs:
           path: ddac-exporter_*_all.deb
 
   release:
-    if: github.event_name == 'push' && needs.controle.outputs.nieuw == 'true'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.controle.outputs.nieuw == 'true'
     needs: [controle, windows, linux]
     runs-on: ubuntu-latest
     steps:
