@@ -32,4 +32,4 @@ Gert de Haan, PD3PAM – ieddev@gmail.com
 
 ## Licentie
 
-MIT – zie [LICENSE](LICENSE).
+MIT – zie [LICENSE.txt](LICENSE.txt).

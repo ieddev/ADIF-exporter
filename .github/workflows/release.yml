@@ -1,0 +1,89 @@
+# Bouwt automatisch de Windows-installer en het Linux .deb-pakket.
+#
+# Nieuwe release maken:
+#   1. Verhoog APP_VERSION in ddac_exporter.py en MyAppVersion in DDAC_Exporter_Installer.iss
+#   2. git tag v2026.11-9 && git push origin v2026.11-9      (tag = "v" + APP_VERSION)
+#   3. Na enkele minuten staan beide bestanden onder "Releases".
+# Handmatig testen zonder release: tab Actions -> "Build en release" -> Run workflow
+#   (de bestanden staan dan als "Artifacts" onderaan de run).
+name: Build en release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  versie:
+    runs-on: ubuntu-latest
+    outputs:
+      versie: ${{ steps.v.outputs.versie }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        shell: bash
+        run: |
+          APP=$(sed -n 's/^APP_VERSION = "\(.*\)"/\1/p' ddac_exporter.py)
+          ISS=$(sed -n 's/^#define MyAppVersion "\(.*\)"/\1/p' DDAC_Exporter_Installer.iss)
+          echo "APP_VERSION=$APP  MyAppVersion=$ISS"
+          [ -n "$APP" ] && [ "$APP" = "$ISS" ] || { echo "::error::Versies in .py en .iss komen niet overeen"; exit 1; }
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$APP" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} komt niet overeen met APP_VERSION v$APP"; exit 1
+          fi
+          echo "versie=$APP" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: versie
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: PyInstaller
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pyinstaller
+          python -m PyInstaller --clean --onefile --windowed --icon="$PWD\DDAC_Exporter.ico" --name DDAC_Exporter ddac_exporter.py
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" DDAC_Exporter_Installer.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: Output/DDAC_Exporter_Setup.exe
+
+  linux:
+    needs: versie
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: .deb bouwen
+        run: bash build_deb.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-deb
+          path: ddac-exporter_*_all.deb
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Release publiceren
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -R dist
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+            --title "DDAC Exporter ${GITHUB_REF_NAME#v}" \
+            --notes "Windows: DDAC_Exporter_Setup.exe · Linux: sudo apt install ./ddac-exporter_${GITHUB_REF_NAME#v}_all.deb"
