@@ -1,60 +1,99 @@
-<!DOCTYPE html>
-<html lang="nl">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Installatie – DDAC Exporter</title>
-<meta name="description" content="Zo installeer je DDAC Exporter op Windows of Linux.">
-<link rel="stylesheet" href="ddac-exporter.css">
-</head>
-<body>
-<!-- Onderdeel van de DDAC Exporter-pagina's. Alle pagina's gebruiken ddac-exporter.css en img/ddac-exporter-logo.png.
-     Wil je alleen de inhoud in een bestaande site plaatsen? Kopieer dan alles binnen <div class="ddac">...</div>. -->
-<div class="ddac">
-<header class="kop">
-<img src="img/ddac-exporter-logo.png" alt="Logo DDAC Exporter" width="96" height="96">
-<div><h1>DDAC Exporter</h1><p>Van je eigen WSJT-X-log naar het ContestRobot-bestand voor de DDAC</p></div>
-</header>
-<nav class="menu" aria-label="DDAC Exporter"><ul class="menu" style="display:contents;list-style:none;margin:0;padding:0"><li><a href="index.html">Over</a></li><li><a href="installatie.html" aria-current="page">Installatie</a></li><li><a href="handleiding.html">Handleiding</a></li><li><a href="faq.html">Veelgestelde vragen</a></li><li><a href="versies.html">Versies</a></li></ul></nav>
-<main>
+<!-- DDAC Exporter – Installatie
+     Plakken: open de pagina → ⋮ (rechtsboven) → Code-editor → alles vervangen door dit → Code editor verlaten → Opslaan. -->
 
-<h2>Download</h2>
+<!-- wp:heading {"level":1} -->
+<h1 class="wp-block-heading">Installatie</h1>
+<!-- /wp:heading -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Download</h2>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
 <p>De huidige versie is <strong>2026.11-8</strong>.</p>
-<p>
-<a class="knop" href="https://github.com/ieddev/ADIF-exporter/releases/latest/download/DDAC_Exporter_Setup.exe">Windows-installatie (.exe)</a>
-<a class="knop" href="https://github.com/ieddev/ADIF-exporter/releases/latest/download/ddac-exporter_2026.11-8_all.deb">Linux-pakket (.deb)</a>
-</p>
+<!-- /wp:paragraph -->
 
-<h2>Windows</h2>
-<ol>
+<!-- wp:buttons -->
+<div class="wp-block-buttons"><!-- wp:button -->
+<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="https://github.com/ieddev/ADIF-exporter/releases/latest/download/DDAC_Exporter_Setup.exe">Windows-installatie (.exe)</a></div>
+<!-- /wp:button -->
+<!-- wp:button -->
+<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="https://github.com/ieddev/ADIF-exporter/releases/latest/download/ddac-exporter_2026.11-8_all.deb">Linux-pakket (.deb)</a></div>
+<!-- /wp:button --></div>
+<!-- /wp:buttons -->
+
+<!-- wp:separator -->
+<hr class="wp-block-separator has-alpha-channel-opacity"/>
+<!-- /wp:separator -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Windows</h2>
+<!-- /wp:heading -->
+
+<!-- wp:list {"ordered":true} -->
+<ol class="wp-block-list"><!-- wp:list-item -->
 <li>Download het installatiebestand en dubbelklik erop.</li>
+<!-- /wp:list-item -->
+<!-- wp:list-item -->
 <li>Windows kan een melding tonen dat de uitgever onbekend is (SmartScreen). Het programma is niet digitaal ondertekend. Kies <em>Meer informatie</em> en daarna <em>Toch uitvoeren</em>.</li>
+<!-- /wp:list-item -->
+<!-- wp:list-item -->
 <li>Volg de stappen van de installatie. Er komt een snelkoppeling in het startmenu en, als je dat wilt, op het bureaublad.</li>
+<!-- /wp:list-item -->
+<!-- wp:list-item -->
 <li>Start <strong>DDAC Exporter</strong>.</li>
+<!-- /wp:list-item -->
 </ol>
+<!-- /wp:list -->
 
-<h2>Linux (Debian, Ubuntu, Mint)</h2>
-<pre><code>sudo apt install ./ddac-exporter_2026.11-8_all.deb</code></pre>
+<!-- wp:separator -->
+<hr class="wp-block-separator has-alpha-channel-opacity"/>
+<!-- /wp:separator -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Linux (Debian, Ubuntu, Mint)</h2>
+<!-- /wp:heading -->
+
+<!-- wp:code -->
+<pre class="wp-block-code"><code>sudo apt install ./ddac-exporter_2026.11-8_all.deb</code></pre>
+<!-- /wp:code -->
+
+<!-- wp:paragraph -->
 <p>Daarna staat het programma in je toepassingenmenu. Het pakket gebruikt Python 3 met Tkinter; die worden bij de installatie automatisch meegehaald.</p>
+<!-- /wp:paragraph -->
 
-<h2>Waar staan mijn bestanden?</h2>
-<table>
-<tr><th>Wat</th><th>Waar</th></tr>
-<tr><td>Exportbestanden</td><td>map <code>Documenten\DDAC Exporter</code></td></tr>
-<tr><td>Naam van een export</td><td><code>DDAC_EXP_&lt;band&gt;_&lt;DDMMJJJJ&gt;.adi</code></td></tr>
-<tr><td>Instellingen</td><td><code>ddac_exporter_settings.json</code> in dezelfde map</td></tr>
-</table>
+<!-- wp:separator -->
+<hr class="wp-block-separator has-alpha-channel-opacity"/>
+<!-- /wp:separator -->
 
-<h2>Internet nodig?</h2>
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Waar staan mijn bestanden?</h2>
+<!-- /wp:heading -->
+
+<!-- wp:table -->
+<figure class="wp-block-table"><table class="has-fixed-layout"><thead><tr><th>Wat</th><th>Waar</th></tr></thead><tbody><tr><td>Exportbestanden</td><td>map <code>Documenten\DDAC Exporter</code></td></tr><tr><td>Naam van een export</td><td><code>DDAC_EXP_&lt;band&gt;_&lt;DDMMJJJJ&gt;.adi</code></td></tr><tr><td>Instellingen</td><td><code>ddac_exporter_settings.json</code> in dezelfde map</td></tr></tbody></table></figure>
+<!-- /wp:table -->
+
+<!-- wp:separator -->
+<hr class="wp-block-separator has-alpha-channel-opacity"/>
+<!-- /wp:separator -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Internet nodig?</h2>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
 <p>Alleen voor de contestkalender en voor <em>Mijn resultaten</em>. Het exporteren zelf werkt volledig offline. Lukt ophalen niet, dan helpt de <strong>Verbindingstest</strong> in het programma bij het zoeken naar de oorzaak (firewall, proxy, DNS of een trage verbinding).</p>
+<!-- /wp:paragraph -->
 
-<h2>Verwijderen</h2>
+<!-- wp:separator -->
+<hr class="wp-block-separator has-alpha-channel-opacity"/>
+<!-- /wp:separator -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Verwijderen</h2>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
 <p>Windows: via <em>Instellingen → Apps</em>. Linux: <code>sudo apt remove ddac-exporter</code>. Je exportbestanden in <code>Documenten</code> blijven staan.</p>
-
-</main>
-<footer class="voet">
-<p>DDAC Exporter versie 2026.11-8 · MIT-licentie · Auteur: Gert de Haan, PD3PAM · <a href="https://ddac-exporter.ied.nl">ddac-exporter.ied.nl</a> · <a href="mailto:ieddev@gmail.com">ieddev@gmail.com</a></p>
-</footer>
-</div>
-</body>
-</html>
+<!-- /wp:paragraph -->
