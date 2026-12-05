@@ -1,6 +1,6 @@
 # DDAC Exporter
 
-Maakt van uw eigen ADIF-log (WSJT-X, WSJT-Z, JTDX, …) een kant-en-klaar exportbestand voor de DDAC-contesten in de [ContestRobot](https://vhf-uhf.veron.nl/contesten/contestrobot/).
+Maakt van uw eigen ADIF-log (WSJT-X, WSJT-Z, JTDX, …) een kant-en-klaar exportbestand voor de DDAC-contesten van de VERON in de [ContestRobot](https://vhf-uhf.veron.nl/contesten/contestrobot/).
 
 *Creates a ready-to-upload DDAC contest ADIF from your own local ADIF log(s).*
 
