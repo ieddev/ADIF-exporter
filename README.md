@@ -13,11 +13,14 @@ Maakt van uw eigen ADIF-log (WSJT-X, WSJT-Z, JTDX, …) een kant-en-klaar export
 
 ## Downloaden en installeren
 
-Ga naar [**Releases**](https://github.com/ieddev/ADIF-exporter/releases/latest) en download:
+Download de nieuwste versie rechtstreeks:
 
-- **Windows:** `DDAC_Exporter_Setup.exe` en start het bestand. Windows kan een SmartScreen-melding tonen omdat het programma niet digitaal ondertekend is: kies *Meer informatie* → *Toch uitvoeren*.
-- **Linux (Debian, Ubuntu, Mint):** `ddac-exporter_<versie>_all.deb`, installeren met
-  `sudo apt install ./ddac-exporter_<versie>_all.deb`
+- **Windows:** [`DDAC_Exporter_Setup.exe`](https://github.com/ieddev/ADIF-exporter/releases/latest/download/DDAC_Exporter_Setup.exe) en start het bestand. Windows kan een SmartScreen-melding tonen omdat het programma niet digitaal ondertekend is: kies *Meer informatie* → *Toch uitvoeren*.
+- **Linux (Debian, Ubuntu, Mint):** [`ddac-exporter_all.deb`](https://github.com/ieddev/ADIF-exporter/releases/latest/download/ddac-exporter_all.deb), installeren met
+  `sudo apt install ./ddac-exporter_all.deb`
+
+Oudere versies en de lijst met wijzigingen staan op de [releasepagina](https://github.com/ieddev/ADIF-exporter/releases).
+Gebruik deze downloads en niet *Code → Download ZIP*: dat is alleen de broncode, zonder installer.
 
 ## Documentatie
 
