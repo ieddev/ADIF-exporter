@@ -1,26 +1,40 @@
-<!-- DDAC Exporter – Installatie
-     Plakken: open de pagina → ⋮ (rechtsboven) → Code-editor → alles vervangen door dit → Code editor verlaten → Opslaan. -->
+<!-- DDAC Exporter – Download
+     Plakken: open de pagina → ⋮ (rechtsboven) → Code-editor → alles vervangen door dit → Code editor verlaten → Opslaan.
+     De downloadknoppen wijzen naar de nieuwste release op GitHub en hoeven bij een nieuwe versie niet aangepast te worden. -->
 
 <!-- wp:heading {"level":1} -->
-<h1 class="wp-block-heading">Installatie</h1>
+<h1 class="wp-block-heading">DDAC Exporter is gratis. Hieronder staat de nieuwste versie voor Windows en Linux.</h1>
 <!-- /wp:heading -->
 
-<!-- wp:heading -->
-<h2 class="wp-block-heading">Download</h2>
-<!-- /wp:heading -->
+<!-- wp:html -->
+<div class="ddac-dl">
+  <div class="ddac-dl-kaart">
+    <div class="ddac-dl-kop">Windows</div>
+    <div class="ddac-dl-info">Nieuwste versie · installatiebestand (.exe)</div>
+    <div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="https://github.com/ieddev/ADIF-exporter/releases/latest/download/DDAC_Exporter_Setup.exe">Download installer</a></div>
+    <div class="ddac-dl-klein">Voor Windows 10 en 11. Start het gedownloade bestand om te installeren.</div>
+  </div>
+  <div class="ddac-dl-kaart">
+    <div class="ddac-dl-kop">Linux</div>
+    <div class="ddac-dl-info">Nieuwste versie · deb-pakket</div>
+    <div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="https://github.com/ieddev/ADIF-exporter/releases/latest/download/ddac-exporter_all.deb">Download pakket</a></div>
+    <div class="ddac-dl-klein">Voor Debian, Ubuntu en Mint. Installeren gaat met één opdracht, zie hieronder.</div>
+  </div>
+</div>
+
+<style>
+  .ddac-dl { display: flex; flex-wrap: wrap; gap: 16px; font-family: inherit; max-width: 720px; }
+  .ddac-dl-kaart { flex: 1 1 260px; border: 1px solid #c9d3e3; border-radius: 10px; padding: 16px 18px;
+                   background: #fff; color: #1b1b1b; box-sizing: border-box; }
+  .ddac-dl-kop { font-size: 1.15em; font-weight: bold; margin-bottom: 4px; }
+  .ddac-dl-info { font-size: 0.95em; color: #444; margin-bottom: 12px; }
+  .ddac-dl-klein { font-size: 0.85em; color: #666; margin-top: 10px; }
+</style>
+<!-- /wp:html -->
 
 <!-- wp:paragraph -->
-<p>De huidige versie is <strong>2026.11-8</strong>.</p>
+<p>Oudere versies en de lijst met wijzigingen staan op de <a href="https://github.com/ieddev/ADIF-exporter/releases">releasepagina op GitHub</a>.</p>
 <!-- /wp:paragraph -->
-
-<!-- wp:buttons -->
-<div class="wp-block-buttons"><!-- wp:button -->
-<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="https://github.com/ieddev/ADIF-exporter/releases/latest/download/DDAC_Exporter_Setup.exe">Windows-installatie (.exe)</a></div>
-<!-- /wp:button -->
-<!-- wp:button -->
-<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="https://github.com/ieddev/ADIF-exporter/releases/latest/download/ddac-exporter_2026.11-8_all.deb">Linux-pakket (.deb)</a></div>
-<!-- /wp:button --></div>
-<!-- /wp:buttons -->
 
 <!-- wp:separator -->
 <hr class="wp-block-separator has-alpha-channel-opacity"/>
@@ -34,16 +48,18 @@
 <ol class="wp-block-list"><!-- wp:list-item -->
 <li>Download het installatiebestand en dubbelklik erop.</li>
 <!-- /wp:list-item -->
+
 <!-- wp:list-item -->
 <li>Windows kan een melding tonen dat de uitgever onbekend is (SmartScreen). Het programma is niet digitaal ondertekend. Kies <em>Meer informatie</em> en daarna <em>Toch uitvoeren</em>.</li>
 <!-- /wp:list-item -->
+
 <!-- wp:list-item -->
 <li>Volg de stappen van de installatie. Er komt een snelkoppeling in het startmenu en, als je dat wilt, op het bureaublad.</li>
 <!-- /wp:list-item -->
+
 <!-- wp:list-item -->
 <li>Start <strong>DDAC Exporter</strong>.</li>
-<!-- /wp:list-item -->
-</ol>
+<!-- /wp:list-item --></ol>
 <!-- /wp:list -->
 
 <!-- wp:separator -->
@@ -54,12 +70,12 @@
 <h2 class="wp-block-heading">Linux (Debian, Ubuntu, Mint)</h2>
 <!-- /wp:heading -->
 
-<!-- wp:code -->
-<pre class="wp-block-code"><code>sudo apt install ./ddac-exporter_2026.11-8_all.deb</code></pre>
+<!-- wp:code {"style":{"color":{"background":"#f4f6f8"}}} -->
+<pre class="wp-block-code has-background" style="background-color:#f4f6f8"><code>sudo apt install ./ddac-exporter_all.deb</code></pre>
 <!-- /wp:code -->
 
 <!-- wp:paragraph -->
-<p>Daarna staat het programma in je toepassingenmenu. Het pakket gebruikt Python 3 met Tkinter; die worden bij de installatie automatisch meegehaald.</p>
+<p>Daarna staat het programma in je toepassingenmenu. Het pakket gebruikt Python 3 met Tkinter; die worden bij de installatie automatisch geïnstalleerd.</p>
 <!-- /wp:paragraph -->
 
 <!-- wp:separator -->

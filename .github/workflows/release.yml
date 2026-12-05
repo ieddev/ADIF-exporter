@@ -100,6 +100,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSIE: ${{ needs.controle.outputs.versie }}
         run: |
+          # Kopie zonder versienummer, zodat de website altijd naar .../releases/latest/download/ddac-exporter_all.deb kan linken
+          cp dist/ddac-exporter_*_all.deb dist/ddac-exporter_all.deb
           ls -R dist
           gh release create "v$VERSIE" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "DDAC Exporter $VERSIE" --generate-notes
