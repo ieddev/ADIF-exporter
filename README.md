@@ -1,8 +1,6 @@
 # DDAC Exporter
 
-Maakt van uw eigen ADIF-log (WSJT-X, WSJT-Z, JTDX, …) een kant-en-klaar exportbestand voor de DDAC-contesten van de VERON in de [ContestRobot](https://vhf-uhf.veron.nl/contesten/contestrobot/).
-
-*Creates a ready-to-upload DDAC contest ADIF from your own local ADIF log(s).*
+Maakt van uw eigen ADIF-log (WSJT-X, WSJT-Z, JTDX, …) een kant-en-klaar exportbestand voor de DDAC-contesten in de [ContestRobot](https://vhf-uhf.veron.nl/contesten/contestrobot/).
 
 ## Functies
 
@@ -13,22 +11,22 @@ Maakt van uw eigen ADIF-log (WSJT-X, WSJT-Z, JTDX, …) een kant-en-klaar export
 - Score: unieke stations × unieke 4-tekens locators
 - *Mijn resultaten* uit eerdere contesten, actieve banden instelbaar, Verbindingstest
 
-## Installeren
+## Downloaden en installeren
 
-- **Windows:** installer via `build_ddac_exe.bat` + `DDAC_Exporter_Installer.iss` (Inno Setup), of download de installer onder *Releases*.
-- **Linux (Debian/Ubuntu/Mint):** `bash build_deb.sh`, daarna `sudo apt install ./ddac-exporter_*_all.deb`
-- **Zonder installatie:** `python3 ddac_exporter.py` (Python 3.8+ met Tkinter, geen andere afhankelijkheden)
+Ga naar [**Releases**](https://github.com/ieddev/ADIF-exporter/releases/latest) en download:
+
+- **Windows:** `DDAC_Exporter_Setup.exe` en start het bestand. Windows kan een SmartScreen-melding tonen omdat het programma niet digitaal ondertekend is: kies *Meer informatie* → *Toch uitvoeren*.
+- **Linux (Debian, Ubuntu, Mint):** `ddac-exporter_<versie>_all.deb`, installeren met
+  `sudo apt install ./ddac-exporter_<versie>_all.deb`
 
 ## Documentatie
 
-- Handleiding: `docs/DDAC_Exporter_Manual.odt`
-- Introductietekst: `docs/DDAC_Exporter_Introductie.docx`
-- Website-pagina's: `website/` (gewone HTML) en `website/wordpress/` (WordPress-blokken)
+- Handleiding: [`docs/DDAC_Exporter_Manual.odt`](docs/DDAC_Exporter_Manual.odt)
+- Website: https://ddac-exporter.ied.nl
 
 ## Contact
 
-Website: https://ddac-exporter.ied.nl\
-Gert de Haan, PD3PAM – ieddev@gmail.com
+ieddev@gmail.com
 
 ## Licentie
 

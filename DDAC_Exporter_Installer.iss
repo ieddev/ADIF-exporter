@@ -13,26 +13,12 @@
 ; gewone gebruiker altijd beschrijfbaar is. Bij verwijderen blijft die
 ; map (en dus je instellingen en exports) bewust bestaan.
 ;
-; GEBRUIK (eenmalig, op je eigen Windows-pc):
-;   1. Zet in dezelfde map:
-;        - ddac_exporter.py
-;        - build_ddac_exe.bat
-;        - DDAC_Exporter_Installer.iss (dit bestand)
-;        - DDAC_Exporter.ico            (optioneel, eigen icoon)
-;        - DDAC_Exporter_Manual.pdf     (optioneel, handleiding)
-;   2. Draai build_ddac_exe.bat  ->  maakt dist\DDAC_Exporter.exe
-;   3. Installeer Inno Setup (gratis): https://jrsoftware.org/isdl.php
-;   4. Dubbelklik dit .iss-bestand (opent in de Inno Setup Compiler)
-;   5. Klik op "Compile" (Ctrl+F9)
-;   6. DDAC_Exporter_Setup.exe staat dan in de map "Output" naast dit
-;      script. Dat is het bestand dat je aan anderen geeft.
-;
+; Dit script wordt automatisch door GitHub Actions gecompileerd
+; (.github/workflows/release.yml); handmatig bouwen is niet nodig.
+; Pas MyAppVersion hieronder aan als APP_VERSION in ddac_exporter.py verandert.
 ; LICENSE.txt (MIT) wordt in de installer getoond en meegeinstalleerd.
 ; Het icoon en de handleiding zijn optioneel: ontbreekt het bestand
 ; bij het compileren, dan wordt het automatisch overgeslagen.
-;
-; Pas MyAppVersion hieronder aan als APP_VERSION in ddac_exporter.py
-; verandert, en herhaal stap 2, 5 en 6 na elke codewijziging.
 ; ============================================================
 
 #define MyAppName "DDAC Exporter"
