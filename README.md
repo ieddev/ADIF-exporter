@@ -27,7 +27,8 @@ Maakt van uw eigen ADIF-log (WSJT-X, WSJT-Z, JTDX, …) een kant-en-klaar export
 
 ## Contact
 
-Gert de Haan, PD3PAM – gertdehaan1956@gmail.com
+Website: https://ddac-exporter.ied.nl\
+Gert de Haan, PD3PAM – ieddev@gmail.com
 
 ## Licentie
 

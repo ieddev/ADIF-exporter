@@ -98,7 +98,7 @@ APP_NAME = "DDAC Exporter"
 APP_VERSION = "2026.11-8"
 APP_AUTHOR = "Gert de Haan"
 APP_AUTHOR_CREDIT = "with Claude.AI"
-APP_AUTHOR_EMAIL = "gertdehaan1956@gmail.com"
+APP_AUTHOR_EMAIL = "ieddev@gmail.com"
 
 BANDS = ["23cm", "70cm", "2m"]
 
