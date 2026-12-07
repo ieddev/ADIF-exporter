@@ -1,25 +1,26 @@
 <!-- DDAC Exporter – Download
      Plakken: open de pagina → ⋮ (rechtsboven) → Code-editor → alles vervangen door dit → Code editor verlaten → Opslaan.
-     De downloadknoppen wijzen naar de nieuwste release op GitHub en hoeven bij een nieuwe versie niet aangepast te worden. -->
+     De downloadblok haalt zelf de nieuwste versie en datum op bij GitHub; bij een nieuwe versie hoeft er niets aangepast te worden. -->
 
 <!-- wp:heading {"level":1} -->
 <h1 class="wp-block-heading">DDAC Exporter is gratis. Hieronder staat de nieuwste versie voor Windows en Linux.</h1>
 <!-- /wp:heading -->
 
 <!-- wp:html -->
-<div class="ddac-dl">
+<div id="ddac-dl" class="ddac-dl">
   <div class="ddac-dl-kaart">
     <div class="ddac-dl-kop">Windows</div>
-    <div class="ddac-dl-info">Nieuwste versie · installatiebestand (.exe)</div>
-    <div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="https://github.com/ieddev/ADIF-exporter/releases/latest/download/DDAC_Exporter_Setup.exe">Download installer</a></div>
+    <div class="ddac-dl-info" data-soort="win">Nieuwste versie ophalen…</div>
+    <div class="wp-block-button"><a class="ddac-dl-knop wp-block-button__link wp-element-button" data-soort="win" href="https://github.com/ieddev/ADIF-exporter/releases/latest/download/DDAC_Exporter_Setup.exe">Download installer</a></div>
     <div class="ddac-dl-klein">Voor Windows 10 en 11. Start het gedownloade bestand om te installeren.</div>
   </div>
   <div class="ddac-dl-kaart">
     <div class="ddac-dl-kop">Linux</div>
-    <div class="ddac-dl-info">Nieuwste versie · deb-pakket</div>
-    <div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="https://github.com/ieddev/ADIF-exporter/releases/latest/download/ddac-exporter_all.deb">Download pakket</a></div>
+    <div class="ddac-dl-info" data-soort="deb">Nieuwste versie ophalen…</div>
+    <div class="wp-block-button"><a class="ddac-dl-knop wp-block-button__link wp-element-button" data-soort="deb" href="https://github.com/ieddev/ADIF-exporter/releases/latest/download/ddac-exporter_all.deb">Download pakket</a></div>
     <div class="ddac-dl-klein">Voor Debian, Ubuntu en Mint. Installeren gaat met één opdracht, zie hieronder.</div>
   </div>
+  <p class="ddac-dl-voet">Alle versies: <a href="https://github.com/ieddev/ADIF-exporter/releases">overzicht op GitHub</a>.</p>
 </div>
 
 <style>
@@ -27,9 +28,68 @@
   .ddac-dl-kaart { flex: 1 1 260px; border: 1px solid #c9d3e3; border-radius: 10px; padding: 16px 18px;
                    background: #fff; color: #1b1b1b; box-sizing: border-box; }
   .ddac-dl-kop { font-size: 1.15em; font-weight: bold; margin-bottom: 4px; }
-  .ddac-dl-info { font-size: 0.95em; color: #444; margin-bottom: 12px; }
+  .ddac-dl-info { font-size: 0.95em; color: #444; margin-bottom: 12px; min-height: 1.3em; }
   .ddac-dl-klein { font-size: 0.85em; color: #666; margin-top: 10px; }
+  .ddac-dl-voet { flex-basis: 100%; font-size: 0.9em; color: #555; margin: 0; }
 </style>
+
+<script>
+(function () {
+  var REPO = "ieddev/ADIF-exporter";
+  var OVERZICHT = "https://github.com/" + REPO + "/releases";
+  var SOORTEN = { win: ".exe", deb: ".deb" };
+  var blok = document.getElementById("ddac-dl");
+  if (!blok) return;
+
+  function info(soort, tekst) {
+    blok.querySelector('.ddac-dl-info[data-soort="' + soort + '"]').textContent = tekst;
+  }
+  function datum(iso) {
+    try {
+      return new Date(iso).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
+    } catch (e) { return iso.slice(0, 10); }
+  }
+
+  function toon(r) {
+    var versie = r.tag_name.replace(/^v/, "");
+    Object.keys(SOORTEN).forEach(function (soort) {
+      var ext = SOORTEN[soort];
+      var bestand = (r.assets || []).filter(function (a) { return a.name.toLowerCase().slice(-ext.length) === ext; })[0];
+      var knop = blok.querySelector('.ddac-dl-knop[data-soort="' + soort + '"]');
+      if (bestand) {
+        knop.href = bestand.browser_download_url;
+        info(soort, "Versie " + versie + " · " + datum(r.published_at));
+      } else {
+        knop.href = OVERZICHT;
+        info(soort, "Bekijk de versies op GitHub.");
+      }
+    });
+  }
+
+  // Als ophalen niet lukt, blijven de knoppen gewoon naar de nieuwste release wijzen.
+  function mislukt() {
+    info("win", "Nieuwste versie");
+    info("deb", "Nieuwste versie");
+  }
+
+  // 10 minuten onthouden in de browser, zodat herladen GitHub niet steeds opnieuw vraagt
+  var SLEUTEL = "ddac-dl-release";
+  try {
+    var bewaard = JSON.parse(sessionStorage.getItem(SLEUTEL) || "null");
+    if (bewaard && Date.now() - bewaard.t < 600000) { toon(bewaard.d); return; }
+  } catch (e) {}
+
+  fetch("https://api.github.com/repos/" + REPO + "/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
+    .then(function (antw) { if (!antw.ok) throw new Error(antw.status); return antw.json(); })
+    .then(function (data) {
+      var kort = { tag_name: data.tag_name, published_at: data.published_at,
+                   assets: (data.assets || []).map(function (a) { return { name: a.name, browser_download_url: a.browser_download_url }; }) };
+      try { sessionStorage.setItem(SLEUTEL, JSON.stringify({ t: Date.now(), d: kort })); } catch (e) {}
+      toon(kort);
+    })
+    .catch(mislukt);
+})();
+</script>
 <!-- /wp:html -->
 
 <!-- wp:paragraph -->
