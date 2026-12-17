@@ -98,7 +98,7 @@ except ImportError:
 # ---------------------------------------------------------------------------
 
 APP_NAME = "DDAC Exporter"
-APP_VERSION = "2026.12-5"
+APP_VERSION = "2026.12-6"
 APP_AUTHOR = "Gert de Haan"
 APP_AUTHOR_CREDIT = "with Claude.AI"
 APP_AUTHOR_EMAIL = "ieddev@gmail.com"
@@ -2283,8 +2283,14 @@ class DdacExporterApp:
         self.btn_export = ttk.Button(action_frame, text="Exporteer", command=self.do_export,
                                       state="disabled")
         self.btn_export.pack(side="left", padx=(8, 0))
-        ttk.Label(action_frame, textvariable=self.var_band_info, style="Page.TLabel").pack(
-            side="left", padx=(16, 0))
+
+        # -- own data that ends up in the first QSO of the export --
+        info_frame = ttk.LabelFrame(outer, style="Kaart.TLabelframe",
+                                    text="Dit komt in het exportbestand (eerste QSO)",
+                                    padding=(10, 6))
+        info_frame.pack(fill="x", pady=(0, 10))
+        ttk.Label(info_frame, textvariable=self.var_band_info, style="Zacht.TLabel",
+                  wraplength=1000, justify="left").pack(anchor="w")
 
         self.var_status = tk.StringVar(value="Klaar om te laden.")
         ttk.Label(outer, textvariable=self.var_status, style="Page.TLabel").pack(
@@ -2750,9 +2756,17 @@ class DdacExporterApp:
     def refresh_band_info(self):
         band = self.var_band.get()
         band_settings = self.settings["bands"].get(band, {"tx_pwr": "", "antenna": ""})
-        pwr = band_settings.get("tx_pwr", "") or "(niet ingesteld)"
+        pwr = band_settings.get("tx_pwr", "")
+        pwr = f"{pwr} Watt" if pwr else "(niet ingesteld)"
         ant = band_settings.get("antenna", "") or "(niet ingesteld)"
-        self.var_band_info.set(f"Vermogen: {pwr} Watt | Antenne: {ant}")
+        grid = self.settings.get("my_gridsquare", "") or "(niet ingesteld)"
+        station = self.var_station.get().strip() or "(niet ingesteld)"
+        operator = self.var_operator.get().strip()
+        parts = [f"Roepnaam: {station}"]
+        if operator:
+            parts.append(f"Operator: {operator}")
+        parts += [f"Locator: {grid}", f"Vermogen {band}: {pwr}", f"Antenne: {ant}"]
+        self.var_band_info.set("   |   ".join(parts))
 
     def _ask_adif_files(self, title):
         paths = filedialog.askopenfilenames(
