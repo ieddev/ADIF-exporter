@@ -11,13 +11,13 @@
 
 <!-- wp:list {"ordered":true} -->
 <ol class="wp-block-list"><!-- wp:list-item -->
-<li><strong>Kies je logbestand(en).</strong> Klik op <em>Bladeren…</em> of <em>Toevoegen…</em> en kies je ADIF-log, bijvoorbeeld <code>wsjtx_log.adi</code>. Gebruik je meer programma's of versies, voeg dan elk bestand toe.</li>
+<li><strong>Stel het programma eenmalig in.</strong> Klik bovenaan op <em>Instellingen</em>. Op het tabblad <em>Station &amp; logbestand</em> vul je je roepnaam in (en eventueel de operator en je eigen locator) en kies je met <em>Bladeren…</em> of <em>Toevoegen…</em> je ADIF-log, bijvoorbeeld <code>wsjtx_log.adi</code>. Gebruik je meer programma's of versies, voeg dan elk bestand toe. Op het tabblad <em>Banden</em> kies je je banden en vul je vermogen en antenne in. Het programma onthoudt dit, dus de volgende keer sla je deze stap over.</li>
 <!-- /wp:list-item -->
 <!-- wp:list-item -->
 <li><strong>Kies de contest.</strong> Klik rechts in de kalender op de gewenste contest. Datum, band en tijdvenster worden ingevuld. Je kunt ze ook zelf instellen.</li>
 <!-- /wp:list-item -->
 <!-- wp:list-item -->
-<li><strong>Vul je gegevens in.</strong> Vul je roepnaam in (en eventueel de operator). Vermogen en antenne stel je per band in bij <em>Instellingen</em>. Het programma onthoudt ze.</li>
+<li><strong>Controleer de band.</strong> Naast de knoppen staat een keuzelijst <em>Band</em>. Daar zie je de band van de contest en kun je hem zo nodig wijzigen. Het vermogen en de antenne van die band staan er direct naast.</li>
 <!-- /wp:list-item -->
 <!-- wp:list-item -->
 <li><strong>Laad &amp; Valideer.</strong> Het programma leest de log, selecteert de QSO's en toont ze in een lijst. Rode regels hebben aandacht nodig. Bovenaan zie je de score.</li>
@@ -107,18 +107,69 @@
 <!-- /wp:separator -->
 
 <!-- wp:heading -->
-<h2 class="wp-block-heading">Instellingen</h2>
+<h2 class="wp-block-heading">Het hoofdvenster</h2>
 <!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>Bovenaan staat een kopband met de naam van het programma, je roepnaam en het aantal logbestanden. Daaronder staat de menubalk:</p>
+<!-- /wp:paragraph -->
 
 <!-- wp:list -->
 <ul class="wp-block-list"><!-- wp:list-item -->
-<li><strong>Actieve banden:</strong> vink aan welke banden je gebruikt. Alleen die verschijnen in de bandkeuze en in de kalender.</li>
+<li><strong>Instellingen:</strong> je gegevens, logbestand(en) en banden (zie hieronder).</li>
 <!-- /wp:list-item -->
 <!-- wp:list-item -->
-<li><strong>Per band:</strong> vermogen en antenne.</li>
+<li><strong>Statistiek:</strong> het aantal QSO's en unieke stations in het gekozen tijdvenster en in je hele logbestand.</li>
+<!-- /wp:list-item -->
+<!-- wp:list-item -->
+<li><strong>Mijn resultaten:</strong> je uitslagen uit eerdere contesten (zie hieronder).</li>
+<!-- /wp:list-item -->
+<!-- wp:list-item -->
+<li><strong>Weergave</strong> (rechts): licht, donker of automatisch, en een kleur naar keuze.</li>
+<!-- /wp:list-item -->
+<!-- wp:list-item -->
+<li><strong>Help</strong> (rechts): controleren op updates, de verbindingstest en informatie over het programma.</li>
 <!-- /wp:list-item -->
 </ul>
 <!-- /wp:list -->
+
+<!-- wp:separator -->
+<hr class="wp-block-separator has-alpha-channel-opacity"/>
+<!-- /wp:separator -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Instellingen</h2>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>Het venster heeft twee tabbladen.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:list -->
+<ul class="wp-block-list"><!-- wp:list-item -->
+<li><strong>Station &amp; logbestand:</strong> roepnaam, operator, je eigen locator en je logbestand(en). Hier kun je ook je QRZ.com-gegevens invullen (zie hieronder).</li>
+<!-- /wp:list-item -->
+<!-- wp:list-item -->
+<li><strong>Banden:</strong> vink aan welke banden je gebruikt. Alleen die verschijnen in de bandkeuze en in de kalender. Per band vul je vermogen en antenne in.</li>
+<!-- /wp:list-item -->
+</ul>
+<!-- /wp:list -->
+
+<!-- wp:separator -->
+<hr class="wp-block-separator has-alpha-channel-opacity"/>
+<!-- /wp:separator -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Een ontbrekende locator opzoeken</h2>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>Heeft een QSO geen geldige locator, bijvoorbeeld <code>ZZ00</code>? Dubbelklik dan op die regel in de lijst. In het venster waarin je het QSO corrigeert staat naast het veld <em>Gridsquare</em> de knop <strong>Zoek online</strong>. Die zoekt de locator van het tegenstation op bij QRZ.com en vult hem in. Controleer hem nog even en sla het QSO op; de lijst en de score worden direct bijgewerkt. De correctie geldt alleen voor het exportbestand: je eigen logbestand verandert niet.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>Daarvoor heb je een QRZ.com-account nodig met een <em>XML-abonnement</em> (dat is een betaald abonnement van QRZ.com). Vul je gebruikersnaam en wachtwoord eenmalig in bij <em>Instellingen → Station &amp; logbestand</em>. Het wachtwoord wordt onversleuteld bewaard in het instellingenbestand op je eigen computer; gebruik dit dus alleen op een computer die je zelf beheert. Zonder gegevens vraagt het programma of je de instellingen wilt openen.</p>
+<!-- /wp:paragraph -->
 
 <!-- wp:separator -->
 <hr class="wp-block-separator has-alpha-channel-opacity"/>
@@ -129,8 +180,42 @@
 <!-- /wp:heading -->
 
 <!-- wp:paragraph -->
-<p>De knop <em>Mijn resultaten</em> haalt uit de ContestRobot de uitslagen van je eerdere deelnames op: QSO's, locators en score per contest. Het kan ook je lokale score ernaast zetten.</p>
+<p>Het menu-item <em>Mijn resultaten</em> haalt uit de ContestRobot de uitslagen van je eerdere deelnames op: QSO's, locators en score per contest. Het kan ook je lokale score ernaast zetten.</p>
 <!-- /wp:paragraph -->
+
+<!-- wp:separator -->
+<hr class="wp-block-separator has-alpha-channel-opacity"/>
+<!-- /wp:separator -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Weergave en kleur</h2>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>In het menu <em>Weergave</em> kies je <em>Automatisch</em> (het programma volgt de instelling van je computer), <em>Licht</em> of <em>Donker</em>. Daaronder kies je een kleur voor de kopband, de knoppen en de selectie: blauw, groen, oranje, paars of antraciet. De keuze werkt direct en wordt onthouden.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:separator -->
+<hr class="wp-block-separator has-alpha-channel-opacity"/>
+<!-- /wp:separator -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Het programma bijwerken</h2>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>Kies <em>Help → Controleer op updates…</em>. Het programma kijkt bij GitHub of er een nieuwere versie is. Is dat zo, dan zie je welke versie en hoe groot de download is, en kun je op <strong>Downloaden en installeren</strong> klikken. Het programma downloadt alleen van de officiële releasepagina van dit project en controleert het bestand met een controlesom.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:list -->
+<ul class="wp-block-list"><!-- wp:list-item -->
+<li><strong>Windows:</strong> de installer start en het programma sluit zichzelf af, zodat de installatie kan doorgaan. Na afloop start het nieuwe programma.</li>
+<!-- /wp:list-item -->
+<!-- wp:list-item -->
+<li><strong>Linux:</strong> het pakket wordt in je map Downloads gezet en geopend in je softwarebeheer. Installeren vraagt beheerdersrechten; het venster toont ook de opdracht <code>sudo apt install …</code> voor in een terminal.</li>
+<!-- /wp:list-item -->
+</ul>
+<!-- /wp:list -->
 
 <!-- wp:separator -->
 <hr class="wp-block-separator has-alpha-channel-opacity"/>
