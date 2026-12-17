@@ -77,7 +77,9 @@ import socket
 import ssl
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
 
 import tkinter as tk
@@ -252,6 +254,9 @@ DEFAULT_SETTINGS = {
     "last_band": BANDS[0],
     # Look of the window: "auto" (follow the system), "light" or "dark".
     "theme": "auto",
+    # Optional QRZ.com login, used only to look up a missing locator by callsign.
+    "qrz_username": "",
+    "qrz_password": "",
     # Bands this station takes part in (e.g. a Novice licence has no 23cm).
     "active_bands": list(BANDS),
     "bands": {b: {"tx_pwr": "", "antenna": ""} for b in BANDS},
@@ -268,7 +273,7 @@ def load_settings():
             # Merge saved values onto the defaults so new fields added in
             # later versions always exist even for an older settings file.
             for key in ("station_callsign", "operator", "my_gridsquare",
-                         "last_adif_path", "last_band"):
+                         "last_adif_path", "last_band", "qrz_username", "qrz_password"):
                 if key in saved:
                     settings[key] = saved[key]
             if saved.get("theme") in ("auto", "light", "dark"):
@@ -629,6 +634,83 @@ def fetch_calendar(year):
     except NET_EXCEPTIONS as exc:
         NET_ERRORS["calendar"] = describe_net_error(exc)
         return None
+
+
+# ---------------------------------------------------------------------------
+# Locator lookup by callsign (QRZ.com XML service; needs a QRZ XML
+# subscription). Only used when the operator asks for it on one QSO.
+# ---------------------------------------------------------------------------
+
+QRZ_URL = "https://xmldata.qrz.com/xml/current/"
+QRZ_TIMEOUT_SECONDS = 15
+QRZ_MAX_BYTES = 200_000
+_QRZ_SESSION = {"key": None}
+
+
+class QrzError(Exception):
+    """A problem that can be shown to the operator as it is (Dutch text)."""
+
+
+def parse_qrz_xml(text):
+    """QRZ XML -> dict with the keys found (key, error, grid, call, ...).
+    Tag names are matched without the XML namespace."""
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as exc:
+        raise QrzError(f"Onverwacht antwoord van QRZ.com ({exc})")
+    found = {}
+    for el in root.iter():
+        tag = el.tag.rsplit("}", 1)[-1].lower()
+        if el.text and el.text.strip() and tag not in found:
+            found[tag] = el.text.strip()
+    return found
+
+
+def _qrz_get(params):
+    url = QRZ_URL + "?" + urllib.parse.urlencode(params)
+    raw, _status, _ctype = http_get(url, QRZ_MAX_BYTES, QRZ_TIMEOUT_SECONDS)
+    return parse_qrz_xml(raw.decode("utf-8", "replace"))
+
+
+def qrz_lookup_grid(callsign, username, password):
+    """Locator of a callsign according to QRZ.com (upper case, 4 or 6 chars).
+    Raises QrzError with a readable message; network problems propagate as
+    NET_EXCEPTIONS so the caller can describe them."""
+    callsign = (callsign or "").strip().upper()
+    if not callsign:
+        raise QrzError("Dit record heeft geen roepletter.")
+    if not username or not password:
+        raise QrzError("Vul eerst je QRZ.com-gegevens in bij Instellingen.")
+    for _attempt in (1, 2):
+        if not _QRZ_SESSION["key"]:
+            login = _qrz_get({"username": username, "password": password,
+                              "agent": f"{APP_NAME}-{APP_VERSION}"})
+            if not login.get("key"):
+                err = login.get("error", "")
+                if "password" in err.lower() or "username" in err.lower():
+                    raise QrzError("QRZ.com weigert de inlog: controleer gebruikersnaam "
+                                   "en wachtwoord bij Instellingen.")
+                raise QrzError("Inloggen bij QRZ.com is niet gelukt"
+                               + (f": {err}" if err else "."))
+            _QRZ_SESSION["key"] = login["key"]
+        data = _qrz_get({"s": _QRZ_SESSION["key"], "callsign": callsign})
+        err = data.get("error", "")
+        if err:
+            low = err.lower()
+            if "timeout" in low or "invalid session" in low:
+                _QRZ_SESSION["key"] = None   # log in again, once
+                continue
+            if "not found" in low:
+                raise QrzError(f"{callsign} is niet gevonden bij QRZ.com.")
+            if "subscription" in low or "not authorized" in low:
+                raise QrzError("Voor opzoeken van locators heeft QRZ.com een "
+                               "XML-abonnement nodig.")
+            raise QrzError(f"QRZ.com meldt: {err}")
+        grid = data.get("grid", "").strip().upper()
+        if not is_valid_gridsquare(grid):
+            raise QrzError(f"QRZ.com heeft voor {callsign} geen locator.")
+        return grid
+    raise QrzError("Inloggen bij QRZ.com is niet gelukt (sessie verlopen).")
 
 
 def connection_test():
@@ -1237,6 +1319,29 @@ class SettingsDialog(tk.Toplevel):
             row=row, column=0, columnspan=4, sticky="ew", pady=10)
         row += 1
 
+        ttk.Label(frame, text="Locator opzoeken (QRZ.com, optioneel)",
+                  style="Sectie.TLabel").grid(
+            row=row, column=0, columnspan=4, sticky="w", pady=(0, 6))
+        row += 1
+        self.var_qrz_user = tk.StringVar(value=settings.get("qrz_username", ""))
+        self.var_qrz_pass = tk.StringVar(value=settings.get("qrz_password", ""))
+        for label, var, hide in (("QRZ.com gebruikersnaam: ", self.var_qrz_user, False),
+                                 ("QRZ.com wachtwoord: ", self.var_qrz_pass, True)):
+            ttk.Label(frame, text=label).grid(row=row, column=0, sticky="w", pady=3)
+            ttk.Entry(frame, textvariable=var, width=20, show="*" if hide else "").grid(
+                row=row, column=1, sticky="w", pady=3)
+            row += 1
+        ttk.Label(frame, text="Alleen nodig om een ontbrekende locator (bijv. ZZ00) op te zoeken.\n"
+                              "Vereist een QRZ.com XML-abonnement. Het wachtwoord wordt in het\n"
+                              "instellingenbestand op deze computer bewaard (niet versleuteld).",
+                  style="Zacht.TLabel", justify="left").grid(
+            row=row, column=0, columnspan=4, sticky="w", pady=(2, 0))
+        row += 1
+
+        ttk.Separator(frame, orient="horizontal").grid(
+            row=row, column=0, columnspan=4, sticky="ew", pady=10)
+        row += 1
+
         ttk.Label(frame, text="Banden waaraan je meedoet",
                   style="Sectie.TLabel").grid(
             row=row, column=0, columnspan=4, sticky="w", pady=(0, 4))
@@ -1333,6 +1438,9 @@ class SettingsDialog(tk.Toplevel):
         self.settings["station_callsign"] = self.var_station.get().strip()
         self.settings["operator"] = self.var_operator.get().strip()
         self.settings["my_gridsquare"] = self.var_grid.get().strip()
+        self.settings["qrz_username"] = self.var_qrz_user.get().strip()
+        self.settings["qrz_password"] = self.var_qrz_pass.get()
+        _QRZ_SESSION["key"] = None   # new login data -> log in again
         self.settings["active_bands"] = active
         for b, (v_pwr, v_ant) in self.band_vars.items():
             self.settings["bands"][b]["tx_pwr"] = v_pwr.get().strip()
@@ -1370,10 +1478,13 @@ class EditRecordDialog(tk.Toplevel):
     so you can see immediately whether the fix is accepted.
     """
 
-    def __init__(self, master, record, on_saved):
+    def __init__(self, master, record, on_saved, settings=None, on_open_settings=None):
         super().__init__(master)
         self.record = record
         self.on_saved = on_saved
+        self.settings = settings or {}
+        self.on_open_settings = on_open_settings
+        self.btn_lookup = None
         self.title("QSO corrigeren")
         self.resizable(False, False)
         self.transient(master)
@@ -1391,6 +1502,10 @@ class EditRecordDialog(tk.Toplevel):
             entry.grid(row=row, column=1, sticky="w", pady=3, padx=(6, 0))
             var.trace_add("write", lambda *a: self._revalidate())
             self.vars[field] = var
+            if field == "gridsquare":
+                self.btn_lookup = ttk.Button(frame, text="Zoek online", style="Licht.TButton",
+                                             command=self.lookup_grid)
+                self.btn_lookup.grid(row=row, column=2, padx=(8, 0))
             row += 1
 
         self.var_feedback = tk.StringVar()
@@ -1450,6 +1565,54 @@ class EditRecordDialog(tk.Toplevel):
             # just stays red in the grid afterwards -- but we nudge the
             # operator with live feedback rather than blocking Save here.
             self.btn_save.configure(state="normal")
+
+    def lookup_grid(self):
+        """Look the locator of this QSO's callsign up at QRZ.com (background
+        thread, so the window stays responsive)."""
+        user = self.settings.get("qrz_username", "")
+        password = self.settings.get("qrz_password", "")
+        call = self.vars["call"].get().strip()
+        if not user or not password:
+            self.var_feedback.set("Vul eerst je QRZ.com-gegevens in bij Instellingen.")
+            self.feedback_label.configure(style="Fout.TLabel")
+            if self.on_open_settings and messagebox.askyesno(
+                    APP_NAME, "Er zijn nog geen QRZ.com-gegevens ingevuld.\n"
+                              "Instellingen nu openen?", parent=self):
+                self.on_open_settings()
+            return
+        self.btn_lookup.configure(state="disabled")
+        self.var_feedback.set(f"{call} opzoeken bij QRZ.com...")
+        self.feedback_label.configure(style="Zacht.TLabel")
+        box = []
+
+        def work():
+            try:
+                box.append(("ok", qrz_lookup_grid(call, user, password)))
+            except QrzError as exc:
+                box.append(("fout", str(exc)))
+            except NET_EXCEPTIONS as exc:
+                box.append(("fout", "QRZ.com is niet bereikbaar: " + describe_net_error(exc)))
+
+        threading.Thread(target=work, daemon=True).start()
+
+        def poll():
+            if not self.winfo_exists():
+                return
+            if not box:
+                self.after(200, poll)
+                return
+            self.btn_lookup.configure(state="normal")
+            soort, waarde = box[0]
+            if soort == "ok":
+                self.vars["gridsquare"].set(waarde)   # also re-validates
+                self.var_feedback.set(f"Locator {waarde} gevonden bij QRZ.com. "
+                                      "Klik op Opslaan om over te nemen.")
+                self.feedback_label.configure(style="Goed.TLabel")
+            else:
+                self.var_feedback.set(waarde)
+                self.feedback_label.configure(style="Fout.TLabel")
+
+        self.after(200, poll)
 
     def save(self):
         updated = self._current_values()
@@ -2465,7 +2628,8 @@ class DdacExporterApp:
         if idx >= len(self.current_export_records):
             return
         EditRecordDialog(self.root, self.current_export_records[idx],
-                          on_saved=lambda updated: self._apply_row_edit(idx, updated))
+                          on_saved=lambda updated: self._apply_row_edit(idx, updated),
+                          settings=self.settings, on_open_settings=self.open_settings)
 
     def _apply_row_edit(self, idx, updated_record):
         self.current_export_records[idx] = updated_record
