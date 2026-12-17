@@ -98,7 +98,7 @@ except ImportError:
 # ---------------------------------------------------------------------------
 
 APP_NAME = "DDAC Exporter"
-APP_VERSION = "2026.12-3"
+APP_VERSION = "2026.12-4"
 APP_AUTHOR = "Gert de Haan"
 APP_AUTHOR_CREDIT = "with Claude.AI"
 APP_AUTHOR_EMAIL = "ieddev@gmail.com"
@@ -2536,7 +2536,9 @@ class DdacExporterApp:
         about.title(f"Over {APP_NAME}")
         about.resizable(False, False)
         about.transient(self.root)
-        about.geometry("360x385")
+        # No fixed size: with larger fonts / display scaling (Windows) the content
+        # is taller and a fixed height squeezed the Sluiten button.
+        ttk.Frame(about, width=340, height=1).pack()   # minimum width
 
         frame = ttk.Frame(about, padding=20)
         frame.pack(fill="both", expand=True)
