@@ -95,7 +95,7 @@ except ImportError:
 # ---------------------------------------------------------------------------
 
 APP_NAME = "DDAC Exporter"
-APP_VERSION = "2026.11-8"
+APP_VERSION = "2026.12-1"
 APP_AUTHOR = "Gert de Haan"
 APP_AUTHOR_CREDIT = "with Claude.AI"
 APP_AUTHOR_EMAIL = "ieddev@gmail.com"
@@ -250,6 +250,8 @@ DEFAULT_SETTINGS = {
     "my_gridsquare": "",
     "last_adif_path": "",
     "last_band": BANDS[0],
+    # Look of the window: "auto" (follow the system), "light" or "dark".
+    "theme": "auto",
     # Bands this station takes part in (e.g. a Novice licence has no 23cm).
     "active_bands": list(BANDS),
     "bands": {b: {"tx_pwr": "", "antenna": ""} for b in BANDS},
@@ -269,6 +271,8 @@ def load_settings():
                          "last_adif_path", "last_band"):
                 if key in saved:
                     settings[key] = saved[key]
+            if saved.get("theme") in ("auto", "light", "dark"):
+                settings["theme"] = saved["theme"]
             active = saved.get("active_bands")
             if isinstance(active, list):
                 active = [b for b in BANDS if b in active]
@@ -1007,6 +1011,198 @@ def write_export_file(export_records, out_path, settings, band):
 # GUI
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Look & feel (same colour language as AX25Chat: blue header band, white
+# cards on a light grey page, flat buttons; light and dark variant)
+# ---------------------------------------------------------------------------
+
+PALETTES = {
+    "light": {
+        "bg": "#f6f7f9", "kaart": "#ffffff", "tekst": "#1b1f24", "zacht": "#5b6470",
+        "lijn": "#dde1e6", "blauw": "#1d4f91", "blauw_z": "#e8eef8", "knop": "#1d4f91",
+        "knop_hover": "#173f75", "kop": "#1d4f91", "kop_pill": "#3a68a6",
+        "kop_tekst": "#ffffff", "kop_zacht": "#d5e0f2",
+        "rood": "#b3261e", "rood_z": "#fbe9e7", "rood_sterk": "#f4c3bd",
+        "groen": "#1e7a3a", "groen_z": "#e6f4ea", "oranje": "#a85d00",
+        "selectie_tekst": "#ffffff",
+    },
+    "dark": {
+        "bg": "#14171b", "kaart": "#1d2126", "tekst": "#e8eaed", "zacht": "#a0a8b3",
+        "lijn": "#30353c", "blauw": "#8ab4f8", "blauw_z": "#1c2a40", "knop": "#3d6fb6",
+        "knop_hover": "#4b80c9", "kop": "#173a6b", "kop_pill": "#2c5189",
+        "kop_tekst": "#ffffff", "kop_zacht": "#c3d3ee",
+        "rood": "#f28b82", "rood_z": "#3b1d1b", "rood_sterk": "#5c2a27",
+        "groen": "#81c995", "groen_z": "#16301f", "oranje": "#f6ae55",
+        "selectie_tekst": "#ffffff",
+    },
+}
+THEME = dict(PALETTES["light"])  # the palette currently in use
+
+
+def system_prefers_dark():
+    """True when the operating system is set to a dark theme (Windows and
+    GNOME/GTK; anything else, or any problem, counts as light)."""
+    try:
+        if sys.platform.startswith("win"):
+            import winreg
+            key = winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
+            return winreg.QueryValueEx(key, "AppsUseLightTheme")[0] == 0
+        if sys.platform.startswith("linux"):
+            import subprocess
+            out = subprocess.run(
+                ["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
+                capture_output=True, text=True, timeout=1).stdout
+            return "dark" in out.lower()
+    except Exception:
+        pass
+    return False
+
+
+def resolve_theme(mode):
+    if mode == "dark":
+        return "dark"
+    if mode == "light":
+        return "light"
+    return "dark" if system_prefers_dark() else "light"
+
+
+def ui_font_family():
+    return "Segoe UI" if sys.platform.startswith("win") else "TkDefaultFont"
+
+
+def apply_theme(root, mode):
+    """Select the palette and (re)configure all ttk styles. Safe to call
+    again while the window is open (ttk widgets follow immediately)."""
+    import tkinter.font as tkfont
+    name = resolve_theme(mode)
+    THEME.clear()
+    THEME.update(PALETTES[name])
+    c = THEME
+    style = ttk.Style(root)
+    try:
+        style.theme_use("clam")
+    except tk.TclError:
+        pass
+    family = ui_font_family()
+    for fname in ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont"):
+        try:
+            f = tkfont.nametofont(fname)
+            if family != "TkDefaultFont":
+                f.configure(family=family)
+            f.configure(size=10)
+        except tk.TclError:
+            pass
+    bold = (family, 10, "bold")
+
+    root.configure(background=c["kaart"])
+    for pattern, value in (("*Toplevel.background", c["kaart"]),
+                           ("*Text.background", c["bg"]), ("*Text.foreground", c["tekst"]),
+                           ("*Text.relief", "flat"), ("*Text.highlightThickness", 1),
+                           ("*Text.highlightBackground", c["lijn"]),
+                           ("*Text.insertBackground", c["tekst"]),
+                           ("*Text.padX", 8), ("*Text.padY", 6),
+                           ("*Menu.background", c["kaart"]), ("*Menu.foreground", c["tekst"]),
+                           ("*Menu.activeBackground", c["blauw_z"]),
+                           ("*Menu.activeForeground", c["blauw"]),
+                           ("*Menu.relief", "flat")):
+        root.option_add(pattern, value)
+
+    style.configure(".", background=c["kaart"], foreground=c["tekst"],
+                    bordercolor=c["lijn"], lightcolor=c["kaart"], darkcolor=c["kaart"],
+                    troughcolor=c["bg"], focuscolor=c["blauw"], selectbackground=c["blauw"],
+                    selectforeground=c["selectie_tekst"])
+    style.configure("TFrame", background=c["kaart"])
+    style.configure("TLabel", background=c["kaart"], foreground=c["tekst"])
+    style.configure("Zacht.TLabel", background=c["kaart"], foreground=c["zacht"])
+    style.configure("Fout.TLabel", background=c["kaart"], foreground=c["rood"])
+    style.configure("Goed.TLabel", background=c["kaart"], foreground=c["groen"])
+    style.configure("Titel.TLabel", background=c["kaart"], foreground=c["tekst"],
+                    font=(family, 14, "bold"))
+    style.configure("Sectie.TLabel", background=c["kaart"], foreground=c["blauw"], font=bold)
+    style.configure("Page.TFrame", background=c["kaart"])
+    style.configure("Page.TLabel", background=c["kaart"], foreground=c["zacht"])
+    style.configure("Score.TLabel", background=c["kaart"], foreground=c["blauw"],
+                    font=(family, 16, "bold"))
+    style.configure("TLabelframe", background=c["kaart"], bordercolor=c["lijn"],
+                    lightcolor=c["lijn"], darkcolor=c["lijn"], relief="solid",
+                    borderwidth=1)
+    style.configure("TLabelframe.Label", background=c["kaart"], foreground=c["blauw"],
+                    font=bold)
+    # Cards on the grey page of the main window: the title sits on the page colour.
+    style.configure("Kaart.TLabelframe", background=c["kaart"], bordercolor=c["lijn"],
+                    lightcolor=c["lijn"], darkcolor=c["lijn"], relief="solid", borderwidth=1)
+    style.configure("Kaart.TLabelframe.Label", background=c["kaart"], foreground=c["blauw"],
+                    font=bold)
+    style.configure("TCheckbutton", background=c["kaart"], foreground=c["tekst"])
+    style.configure("TRadiobutton", background=c["kaart"], foreground=c["tekst"])
+    style.map("TCheckbutton", background=[("active", c["kaart"])])
+    style.map("TRadiobutton", background=[("active", c["kaart"])])
+    style.configure("TSeparator", background=c["lijn"])
+
+    style.configure("TButton", background=c["knop"], foreground="#ffffff",
+                    bordercolor=c["knop"], lightcolor=c["knop"], darkcolor=c["knop"],
+                    relief="flat", borderwidth=1, padding=(14, 6), font=bold,
+                    focuscolor=c["knop"])
+    style.map("TButton",
+              background=[("disabled", c["lijn"]), ("pressed", c["knop_hover"]),
+                          ("active", c["knop_hover"])],
+              bordercolor=[("disabled", c["lijn"]), ("active", c["knop_hover"])],
+              lightcolor=[("disabled", c["lijn"]), ("active", c["knop_hover"])],
+              darkcolor=[("disabled", c["lijn"]), ("active", c["knop_hover"])],
+              foreground=[("disabled", c["zacht"])])
+    style.configure("Licht.TButton", background=c["kaart"], foreground=c["blauw"],
+                    bordercolor=c["lijn"], lightcolor=c["kaart"], darkcolor=c["kaart"],
+                    relief="solid", borderwidth=1, padding=(12, 5), font=(family, 10),
+                    focuscolor=c["kaart"])
+    style.map("Licht.TButton",
+              background=[("disabled", c["kaart"]), ("pressed", c["blauw_z"]),
+                          ("active", c["blauw_z"])],
+              bordercolor=[("active", c["blauw"])],
+              lightcolor=[("active", c["blauw_z"])], darkcolor=[("active", c["blauw_z"])],
+              foreground=[("disabled", c["zacht"])])
+
+    for entry in ("TEntry", "TCombobox", "TSpinbox"):
+        style.configure(entry, fieldbackground=c["bg"], foreground=c["tekst"],
+                        background=c["kaart"], bordercolor=c["lijn"],
+                        lightcolor=c["lijn"], darkcolor=c["lijn"], insertcolor=c["tekst"],
+                        arrowcolor=c["zacht"], padding=4, selectbackground=c["blauw"],
+                        selectforeground=c["selectie_tekst"])
+        style.map(entry, bordercolor=[("focus", c["blauw"])],
+                  lightcolor=[("focus", c["blauw"])], darkcolor=[("focus", c["blauw"])],
+                  fieldbackground=[("readonly", c["bg"]), ("disabled", c["kaart"])],
+                  foreground=[("disabled", c["zacht"])])
+    root.option_add("*TCombobox*Listbox.background", c["kaart"])
+    root.option_add("*TCombobox*Listbox.foreground", c["tekst"])
+    root.option_add("*TCombobox*Listbox.selectBackground", c["blauw"])
+    root.option_add("*TCombobox*Listbox.selectForeground", c["selectie_tekst"])
+
+    style.configure("Treeview", background=c["kaart"], fieldbackground=c["kaart"],
+                    foreground=c["tekst"], bordercolor=c["lijn"], lightcolor=c["lijn"],
+                    darkcolor=c["lijn"], rowheight=24, borderwidth=1, relief="solid")
+    style.map("Treeview", background=[("selected", c["blauw"])],
+              foreground=[("selected", c["selectie_tekst"])])
+    style.configure("Treeview.Heading", background=c["blauw_z"], foreground=c["blauw"],
+                    relief="flat", borderwidth=0, padding=(6, 6), font=bold)
+    style.map("Treeview.Heading", background=[("active", c["lijn"])])
+    style.configure("TScrollbar", background=c["lijn"], troughcolor=c["bg"],
+                    bordercolor=c["bg"], lightcolor=c["lijn"], darkcolor=c["lijn"],
+                    arrowcolor=c["zacht"], relief="flat", borderwidth=0, arrowsize=14)
+    style.map("TScrollbar", background=[("active", c["zacht"])])
+    return name
+
+
+def style_tree_tags(tree):
+    """Row colours of a Treeview in the current palette."""
+    c = THEME
+    tree.tag_configure("bad", background=c["rood_z"])
+    tree.tag_configure("first", background=c["blauw_z"])
+    tree.tag_configure("first_bad", background=c["rood_sterk"])
+    tree.tag_configure("me", background=c["blauw_z"])
+    tree.tag_configure("past", foreground=c["zacht"])
+
+
 class SettingsDialog(tk.Toplevel):
     def __init__(self, master, settings, on_saved):
         super().__init__(master)
@@ -1020,7 +1216,7 @@ class SettingsDialog(tk.Toplevel):
         frame.pack(fill="both", expand=True)
 
         row = 0
-        ttk.Label(frame, text="Algemeen", font=("TkDefaultFont", 10, "bold")).grid(
+        ttk.Label(frame, text="Algemeen", style="Sectie.TLabel").grid(
             row=row, column=0, columnspan=2, sticky="w", pady=(0, 6))
         row += 1
 
@@ -1042,7 +1238,7 @@ class SettingsDialog(tk.Toplevel):
         row += 1
 
         ttk.Label(frame, text="Banden waaraan je meedoet",
-                  font=("TkDefaultFont", 10, "bold")).grid(
+                  style="Sectie.TLabel").grid(
             row=row, column=0, columnspan=4, sticky="w", pady=(0, 4))
         row += 1
         active_frame = ttk.Frame(frame)
@@ -1056,7 +1252,7 @@ class SettingsDialog(tk.Toplevel):
         row += 1
         ttk.Label(frame, text="Vink alleen de banden aan waarop je mag uitkomen en wilt "
                               "meedoen.\nBandkeuze en contestlijst worden daarop aangepast.",
-                  foreground="#555", justify="left").grid(
+                  style="Zacht.TLabel", justify="left").grid(
             row=row, column=0, columnspan=4, sticky="w", pady=(4, 0))
         row += 1
 
@@ -1065,7 +1261,7 @@ class SettingsDialog(tk.Toplevel):
         row += 1
 
         ttk.Label(frame, text="Per band: vermogen & antenne",
-                  font=("TkDefaultFont", 10, "bold")).grid(
+                  style="Sectie.TLabel").grid(
             row=row, column=0, columnspan=4, sticky="w", pady=(0, 6))
         row += 1
 
@@ -1092,7 +1288,7 @@ class SettingsDialog(tk.Toplevel):
 
         btn_frame = ttk.Frame(frame)
         btn_frame.grid(row=row, column=0, columnspan=4, pady=(14, 0), sticky="e")
-        ttk.Button(btn_frame, text="Annuleren", command=self.destroy).pack(side="right", padx=(6, 0))
+        ttk.Button(btn_frame, text="Annuleren", style="Licht.TButton", command=self.destroy).pack(side="right", padx=(6, 0))
         ttk.Button(btn_frame, text="Opslaan", command=self.save).pack(side="right")
 
         self.center_over(master)
@@ -1199,13 +1395,13 @@ class EditRecordDialog(tk.Toplevel):
 
         self.var_feedback = tk.StringVar()
         self.feedback_label = ttk.Label(frame, textvariable=self.var_feedback,
-                                         foreground="#a00", wraplength=260, justify="left")
+                                         style="Fout.TLabel", wraplength=260, justify="left")
         self.feedback_label.grid(row=row, column=0, columnspan=2, sticky="w", pady=(8, 0))
         row += 1
 
         btn_frame = ttk.Frame(frame)
         btn_frame.grid(row=row, column=0, columnspan=2, pady=(14, 0), sticky="e")
-        ttk.Button(btn_frame, text="Annuleren", command=self.destroy).pack(side="right", padx=(6, 0))
+        ttk.Button(btn_frame, text="Annuleren", style="Licht.TButton", command=self.destroy).pack(side="right", padx=(6, 0))
         self.btn_save = ttk.Button(btn_frame, text="Opslaan", command=self.save)
         self.btn_save.pack(side="right")
 
@@ -1238,7 +1434,7 @@ class EditRecordDialog(tk.Toplevel):
         result = validate_record(updated)
         if result["ok"]:
             self.var_feedback.set("Geldig.")
-            self.feedback_label.configure(foreground="#070")
+            self.feedback_label.configure(style="Goed.TLabel")
             self.btn_save.configure(state="normal")
         else:
             parts = []
@@ -1249,7 +1445,7 @@ class EditRecordDialog(tk.Toplevel):
             if result["band_freq_conflict"]:
                 parts.append("Band en frequentie komen niet overeen.")
             self.var_feedback.set("\n".join(parts))
-            self.feedback_label.configure(foreground="#a00")
+            self.feedback_label.configure(style="Fout.TLabel")
             # Saving an incomplete/invalid row is still allowed -- the row
             # just stays red in the grid afterwards -- but we nudge the
             # operator with live feedback rather than blocking Save here.
@@ -1294,7 +1490,7 @@ class ResultsDialog(tk.Toplevel):
         self.btn_fetch.pack(side="left")
 
         self.var_status = tk.StringVar(value="Kies een jaar en klik op 'Ophalen'.")
-        ttk.Label(frame, textvariable=self.var_status, foreground="#555").pack(
+        ttk.Label(frame, textvariable=self.var_status, style="Zacht.TLabel").pack(
             fill="x", pady=(8, 6))
 
         columns = ["date", "band", "section", "place", "qsos", "locators",
@@ -1311,12 +1507,12 @@ class ResultsDialog(tk.Toplevel):
 
         self.var_total = tk.StringVar()
         ttk.Label(frame, textvariable=self.var_total,
-                  font=("TkDefaultFont", 10, "bold")).pack(fill="x", pady=(8, 0))
+                  style="Sectie.TLabel").pack(fill="x", pady=(8, 0))
         ttk.Label(frame, text="'Eigen log' = score die de exporter uit je logbestand berekent. "
                               "Kleine verschillen komen van de crosscheck door de robot.",
-                  foreground="#555", wraplength=640, justify="left").pack(
+                  style="Zacht.TLabel", wraplength=640, justify="left").pack(
             fill="x", pady=(4, 8))
-        ttk.Button(frame, text="Sluiten", command=self.destroy).pack(anchor="e")
+        ttk.Button(frame, text="Sluiten", style="Licht.TButton", command=self.destroy).pack(anchor="e")
 
         self.update()
         self.lift()
@@ -1425,13 +1621,13 @@ class ResultsDialog(tk.Toplevel):
             tree.heading(col.get("key"), text=col.get("label") or col.get("key"))
             tree.column(col.get("key"), width=90, anchor="center")
         mine = self.var_call.get().strip().upper()
-        tree.tag_configure("me", background="#d6ecff")
+        style_tree_tags(tree)
         for row in res["group"].get("rows") or []:
             tags = ("me",) if str(row.get("callsign") or "").upper() == mine else ()
             tree.insert("", "end", values=[
                 "" if row.get(k) is None else row.get(k) for k in keys], tags=tags)
         tree.pack(fill="both", expand=True, padx=8, pady=8)
-        ttk.Button(win, text="Sluiten", command=win.destroy).pack(pady=(0, 8))
+        ttk.Button(win, text="Sluiten", style="Licht.TButton", command=win.destroy).pack(pady=(0, 8))
 
 
 class DdacExporterApp:
@@ -1452,7 +1648,8 @@ class DdacExporterApp:
         self.skipped_note = ""
 
         root.title(f"{APP_NAME} v{APP_VERSION}")
-        root.resizable(False, False)
+        root.resizable(False, True)
+        apply_theme(root, self.settings.get("theme", "auto"))
 
         # Own icon instead of the default Tk feather: window, taskbar and
         # every dialog (iconphoto default=True applies to all Toplevels).
@@ -1470,26 +1667,27 @@ class DdacExporterApp:
                 pass
 
         self.build_menu()
+        self.build_header()
 
-        outer = ttk.Frame(root, padding=16)
+        outer = ttk.Frame(root, padding=16, style="Page.TFrame")
         outer.pack(fill="both", expand=True)
 
         # -- source file --
         src_frame = ttk.LabelFrame(
-            outer, text="Logbestand(en) -- meerdere bestanden worden samengevoegd",
+            outer, style="Kaart.TLabelframe", text="Logbestand(en) -- meerdere bestanden worden samengevoegd",
             padding=10)
         src_frame.pack(fill="x", pady=(0, 10))
 
         self.var_adif_path = tk.StringVar(value=self.settings.get("last_adif_path", ""))
         ttk.Entry(src_frame, textvariable=self.var_adif_path, width=50).grid(
             row=0, column=0, sticky="w")
-        ttk.Button(src_frame, text="Bladeren...", command=self.browse_adif).grid(
+        ttk.Button(src_frame, text="Bladeren...", style="Licht.TButton", command=self.browse_adif).grid(
             row=0, column=1, padx=(6, 0))
-        ttk.Button(src_frame, text="Toevoegen...", command=self.add_adif).grid(
+        ttk.Button(src_frame, text="Toevoegen...", style="Licht.TButton", command=self.add_adif).grid(
             row=0, column=2, padx=(6, 0))
 
         # -- contact/station info --
-        who_frame = ttk.LabelFrame(outer, text="Station", padding=10)
+        who_frame = ttk.LabelFrame(outer, style="Kaart.TLabelframe", text="Station", padding=10)
         who_frame.pack(fill="x", pady=(0, 10))
 
         self.var_station = tk.StringVar(value=self.settings.get("station_callsign", ""))
@@ -1503,7 +1701,7 @@ class DdacExporterApp:
             row=0, column=3, sticky="w", padx=(6, 0))
 
         # -- band + settings display --
-        band_frame = ttk.LabelFrame(outer, text="Band", padding=10)
+        band_frame = ttk.LabelFrame(outer, style="Kaart.TLabelframe", text="Band", padding=10)
         band_frame.pack(fill="x", pady=(0, 10))
 
         self.var_band = tk.StringVar(value=self.settings.get("last_band", BANDS[0]))
@@ -1513,11 +1711,11 @@ class DdacExporterApp:
         self.band_combo.bind("<<ComboboxSelected>>", lambda e: self._on_band_chosen())
 
         self.var_band_info = tk.StringVar()
-        ttk.Label(band_frame, textvariable=self.var_band_info, foreground="#555").grid(
+        ttk.Label(band_frame, textvariable=self.var_band_info, style="Zacht.TLabel").grid(
             row=0, column=1, sticky="w", padx=(14, 0))
 
         # -- date/time window --
-        time_frame = ttk.LabelFrame(outer, text="Datum & tijdvenster (UTC)", padding=10)
+        time_frame = ttk.LabelFrame(outer, style="Kaart.TLabelframe", text="Datum & tijdvenster (UTC)", padding=10)
         time_frame.pack(fill="x", pady=(0, 10))
 
         today = date.today()
@@ -1559,7 +1757,7 @@ class DdacExporterApp:
         cal_box = ttk.Frame(time_frame)
         cal_box.grid(row=0, column=14, rowspan=2, padx=(18, 0), sticky="ns")
         self.cal_tree = ttk.Treeview(cal_box, columns=("date", "band", "status"),
-                                     show="headings", height=5, selectmode="browse")
+                                     show="headings", height=4, selectmode="browse")
         for col, head, width in (("date", "Datum", 85), ("band", "Band", 50),
                                  ("status", "Status", 120)):
             self.cal_tree.heading(col, text=head)
@@ -1572,41 +1770,41 @@ class DdacExporterApp:
         self._cal_list = []
 
         self.var_window_info = tk.StringVar()
-        ttk.Label(time_frame, textvariable=self.var_window_info, foreground="#555",
+        ttk.Label(time_frame, textvariable=self.var_window_info, style="Zacht.TLabel",
                   wraplength=520, justify="left").grid(
-            row=1, column=0, columnspan=12, sticky="w", pady=(6, 0))
-        ttk.Button(time_frame, text="Standaard", width=10,
+            row=1, column=0, columnspan=10, sticky="w", pady=(6, 0))
+        ttk.Button(time_frame, text="Standaard", width=10, style="Licht.TButton",
                    command=self.reset_window_to_default).grid(
-            row=1, column=12, columnspan=2, sticky="e", pady=(6, 0))
+            row=1, column=10, columnspan=4, sticky="e", pady=(6, 0))
 
         # -- action buttons --
-        action_frame = ttk.Frame(outer)
+        action_frame = ttk.Frame(outer, style="Page.TFrame")
         action_frame.pack(fill="x", pady=(0, 10))
         ttk.Button(action_frame, text="Laad & Valideer", command=self.load_and_validate).pack(
             side="left")
         self.btn_export = ttk.Button(action_frame, text="Exporteer", command=self.do_export,
                                       state="disabled")
         self.btn_export.pack(side="left", padx=(8, 0))
-        ttk.Button(action_frame, text="Statistiek", command=self.show_statistics).pack(
+        ttk.Button(action_frame, text="Statistiek", style="Licht.TButton", command=self.show_statistics).pack(
             side="left", padx=(8, 0))
-        ttk.Button(action_frame, text="Mijn resultaten", command=self.show_results).pack(
+        ttk.Button(action_frame, text="Mijn resultaten", style="Licht.TButton", command=self.show_results).pack(
             side="left", padx=(8, 0))
 
         self.var_status = tk.StringVar(value="Klaar om te laden.")
-        ttk.Label(outer, textvariable=self.var_status, foreground="#555").pack(
+        ttk.Label(outer, textvariable=self.var_status, style="Page.TLabel").pack(
             fill="x", pady=(0, 6))
 
         # -- score display --
         score_frame = ttk.LabelFrame(
-            outer, text="Contest score (unieke stations x unieke 4-char gridlocators)", padding=8)
+            outer, style="Kaart.TLabelframe", text="Contest score (unieke stations x unieke 4-char gridlocators)", padding=8)
         score_frame.pack(fill="x", pady=(0, 10))
         self.var_score = tk.StringVar(value="Nog niets geladen.")
         ttk.Label(score_frame, textvariable=self.var_score,
-                  font=("TkDefaultFont", 12, "bold")).pack()
+                  style="Score.TLabel").pack()
 
         # -- results grid --
         grid_frame = ttk.LabelFrame(
-            outer, text="Resultaten (dubbelklik op een regel om te corrigeren)", padding=6)
+            outer, style="Kaart.TLabelframe", text="Resultaten (dubbelklik op een regel om te corrigeren)", padding=6)
         grid_frame.pack(fill="both", expand=True)
 
         columns = ["call", "qso_date", "time_on", "band", "freq", "mode",
@@ -1615,7 +1813,7 @@ class DdacExporterApp:
         headers = ["Call", "Datum", "Tijd", "Band", "Freq", "Mode", "RST-S",
                    "RST-O", "Grid", "Roepnaam", "Operator", "Status"]
 
-        self.tree = ttk.Treeview(grid_frame, columns=columns, show="headings", height=14)
+        self.tree = ttk.Treeview(grid_frame, columns=columns, show="headings", height=10)
         for col, head in zip(columns, headers):
             self.tree.heading(col, text=head)
             self.tree.column(col, width=80, anchor="center")
@@ -1628,9 +1826,7 @@ class DdacExporterApp:
         grid_frame.rowconfigure(0, weight=1)
         grid_frame.columnconfigure(0, weight=1)
 
-        self.tree.tag_configure("bad", background="#ffd6d6")
-        self.tree.tag_configure("first", background="#d6ecff")
-        self.tree.tag_configure("first_bad", background="#ffb3b3")
+        style_tree_tags(self.tree)
 
         self.tree.bind("<Double-1>", self.on_row_double_click)
 
@@ -1647,6 +1843,13 @@ class DdacExporterApp:
         self._apply_active_bands()
 
         root.update_idletasks()
+        # Small screens: show fewer result rows rather than a window that
+        # does not fit (the height can also be changed by hand).
+        rows = int(self.tree.cget("height"))
+        while rows > 4 and root.winfo_reqheight() > root.winfo_screenheight() - 110:
+            rows -= 1
+            self.tree.configure(height=rows)
+            root.update_idletasks()
         self.center_window(root)
 
     # -- window helpers --
@@ -1671,12 +1874,65 @@ class DdacExporterApp:
         settings_menu.add_command(label="Instellingen...", command=self.open_settings)
         menubar.add_cascade(label="Instellingen", menu=settings_menu)
 
+        view_menu = tk.Menu(menubar, tearoff=False)
+        self.var_theme = tk.StringVar(value=self.settings.get("theme", "auto"))
+        for value, label in (("auto", "Automatisch (volgt het systeem)"),
+                             ("light", "Licht"), ("dark", "Donker")):
+            view_menu.add_radiobutton(label=label, value=value, variable=self.var_theme,
+                                      command=self.change_theme)
+        menubar.add_cascade(label="Weergave", menu=view_menu)
+
         help_menu = tk.Menu(menubar, tearoff=False)
         help_menu.add_command(label="Verbindingstest...", command=self.show_connection_test)
         help_menu.add_command(label="Over", command=self.show_about)
         menubar.add_cascade(label="Help", menu=help_menu)
 
         self.root.config(menu=menubar)
+
+    def build_header(self):
+        """Blue header band with logo, title and version (as in AX25Chat)."""
+        self.header = tk.Frame(self.root, padx=18, pady=8)
+        self.header.pack(fill="x")
+        self._header_widgets = []
+        if 96 in self._icons:
+            self._header_icon = self._icons[96].subsample(2, 2)  # 48 px
+            self._hdr_logo = tk.Label(self.header, image=self._header_icon, bd=0)
+            self._hdr_logo.pack(side="left", padx=(0, 12))
+        else:
+            self._hdr_logo = None
+        text_box = tk.Frame(self.header)
+        text_box.pack(side="left")
+        self._hdr_title = tk.Label(text_box, text=APP_NAME, anchor="w")
+        self._hdr_title.pack(anchor="w")
+        self._hdr_sub = tk.Label(
+            text_box, text="Van je WSJT-X-log naar het ContestRobot-bestand", anchor="w")
+        self._hdr_sub.pack(anchor="w")
+        self._hdr_pill = tk.Label(self.header, text=f"v{APP_VERSION}", padx=10, pady=2)
+        self._hdr_pill.pack(side="right")
+        self._hdr_box = text_box
+        self.style_header()
+
+    def style_header(self):
+        c = THEME
+        family = ui_font_family()
+        for w in (self.header, self._hdr_box, self._hdr_title, self._hdr_sub):
+            w.configure(background=c["kop"])
+        if self._hdr_logo is not None:
+            self._hdr_logo.configure(background=c["kop"])
+        self._hdr_title.configure(foreground=c["kop_tekst"], font=(family, 16, "bold"))
+        self._hdr_sub.configure(foreground=c["kop_zacht"], font=(family, 10))
+        self._hdr_pill.configure(background=c["kop_pill"], foreground=c["kop_tekst"],
+                                 font=(family, 10))
+
+    def change_theme(self):
+        """Weergave menu: switch light/dark/automatic right away and remember it."""
+        mode = self.var_theme.get()
+        apply_theme(self.root, mode)
+        self.style_header()
+        style_tree_tags(self.tree)
+        style_tree_tags(self.cal_tree)
+        self.settings["theme"] = mode
+        save_settings(self.settings)
 
     def show_connection_test(self):
         """Run the connection test in the background and show the report."""
@@ -1693,8 +1949,8 @@ class DdacExporterApp:
             self.root.clipboard_clear()
             self.root.clipboard_append(text.get("1.0", "end").strip())
 
-        ttk.Button(buttons, text="Kopieer", command=copy).pack(side="left")
-        ttk.Button(buttons, text="Sluiten", command=win.destroy).pack(side="right")
+        ttk.Button(buttons, text="Kopieer", style="Licht.TButton", command=copy).pack(side="left")
+        ttk.Button(buttons, text="Sluiten", style="Licht.TButton", command=win.destroy).pack(side="right")
         box = []
         threading.Thread(target=lambda: box.append(connection_test()), daemon=True).start()
 
@@ -1721,16 +1977,16 @@ class DdacExporterApp:
 
         if 96 in self._icons:
             ttk.Label(frame, image=self._icons[96]).pack(pady=(0, 6))
-        ttk.Label(frame, text=APP_NAME, font=("TkDefaultFont", 14, "bold")).pack(pady=(0, 4))
+        ttk.Label(frame, text=APP_NAME, style="Titel.TLabel").pack(pady=(0, 4))
         ttk.Label(frame, text=f"Versie {APP_VERSION}").pack(pady=(0, 12))
         ttk.Label(frame, text=f"{APP_AUTHOR} {APP_AUTHOR_CREDIT}").pack()
         ttk.Label(frame, text=APP_AUTHOR_EMAIL).pack(pady=(0, 12))
         ttk.Label(frame, text="Exporteert QSO's uit een lokaal ADIF-\nbestand voor het DDAC.",
                   justify="center").pack(pady=(0, 12))
         ttk.Label(frame, text="Copyright (c) 2026 Gert de Haan\nVrije software onder de MIT-licentie",
-                  justify="center", foreground="#555").pack(pady=(0, 12))
+                  justify="center", style="Zacht.TLabel").pack(pady=(0, 12))
 
-        ttk.Button(frame, text="Sluiten", command=about.destroy).pack()
+        ttk.Button(frame, text="Sluiten", style="Licht.TButton", command=about.destroy).pack()
         self.center_window(about)
         about.update()
         about.lift()
@@ -1840,7 +2096,7 @@ class DdacExporterApp:
         self._cal_list = entries
         self.cal_tree.delete(*self.cal_tree.get_children())
         now = datetime.now(timezone.utc)
-        self.cal_tree.tag_configure("past", foreground="#777")
+        style_tree_tags(self.cal_tree)
         next_index = None
         for i, entry in enumerate(entries):
             past = entry["end"] < now
