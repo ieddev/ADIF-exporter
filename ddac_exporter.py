@@ -67,6 +67,7 @@ No third-party packages required -- only the Python standard library
 distros install it separately, e.g. "sudo apt install python3-tk").
 """
 
+import hashlib
 import json
 import os
 import re
@@ -711,6 +712,88 @@ def qrz_lookup_grid(callsign, username, password):
             raise QrzError(f"QRZ.com heeft voor {callsign} geen locator.")
         return grid
     raise QrzError("Inloggen bij QRZ.com is niet gelukt (sessie verlopen).")
+
+
+# ---------------------------------------------------------------------------
+# Update check against the GitHub releases of the project
+# ---------------------------------------------------------------------------
+
+RELEASE_API_URL = "https://api.github.com/repos/ieddev/ADIF-exporter/releases/latest"
+RELEASE_PAGE_URL = "https://github.com/ieddev/ADIF-exporter/releases/latest"
+RELEASE_DOWNLOAD_PREFIX = "https://github.com/ieddev/ADIF-exporter/releases/download/"
+UPDATE_MAX_BYTES = 200_000_000
+
+
+class UpdateError(Exception):
+    """Readable (Dutch) problem with the update check."""
+
+
+def parse_version(text):
+    """'2026.12-1' or 'v2026.12-1' -> (2026, 12, 1); None when not of that form."""
+    m = re.fullmatch(r"v?(\d+)\.(\d+)-(\d+)", (text or "").strip())
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
+def parse_release_json(raw_text):
+    """GitHub 'latest release' JSON -> {'tag', 'version', 'assets': [...]}.
+    Only assets of our own repository's release downloads are kept."""
+    try:
+        data = json.loads(raw_text)
+        tag = str(data["tag_name"])
+    except (ValueError, KeyError, TypeError):
+        raise UpdateError("Onverwacht antwoord van GitHub.")
+    version = parse_version(tag)
+    if version is None:
+        raise UpdateError(f"Onbekend versienummer bij de nieuwste release: {tag}")
+    assets = []
+    for a in data.get("assets") or []:
+        url = str(a.get("browser_download_url", ""))
+        if not url.startswith(RELEASE_DOWNLOAD_PREFIX):
+            continue
+        digest = str(a.get("digest") or "")
+        sha = digest.split(":", 1)[1].lower() if digest.lower().startswith("sha256:") else ""
+        assets.append({"name": str(a.get("name", "")), "url": url,
+                       "size": int(a.get("size") or 0), "sha256": sha})
+    return {"tag": tag, "version": version, "assets": assets}
+
+
+def fetch_latest_release():
+    """Newest release of the project (raises UpdateError / NET_EXCEPTIONS)."""
+    raw, _status, _ctype = http_get(RELEASE_API_URL, 500_000, 15)
+    return parse_release_json(raw.decode("utf-8", "replace"))
+
+
+def pick_update_asset(release, platform=None):
+    """The file to download for this system: .exe on Windows, .deb on Linux."""
+    platform = platform or sys.platform
+    ext = ".exe" if platform.startswith("win") else ".deb" if platform.startswith("linux") else None
+    if ext is None:
+        return None
+    for a in release["assets"]:
+        if a["name"].lower().endswith(ext):
+            return a
+    return None
+
+
+def download_file(url, dest, progress=None, timeout=30):
+    """Download to dest; returns the SHA-256 (hex). progress(done, total)."""
+    req = urllib.request.Request(url, headers={"User-Agent": f"{APP_NAME}/{APP_VERSION}"})
+    digest = hashlib.sha256()
+    done = 0
+    with urllib.request.urlopen(req, timeout=timeout) as resp, open(dest, "wb") as out:
+        total = int(resp.headers.get("Content-Length") or 0)
+        while True:
+            chunk = resp.read(65536)
+            if not chunk:
+                break
+            done += len(chunk)
+            if done > UPDATE_MAX_BYTES:
+                raise ValueError("bestand te groot")
+            out.write(chunk)
+            digest.update(chunk)
+            if progress:
+                progress(done, total)
+    return digest.hexdigest()
 
 
 def connection_test():
@@ -1667,6 +1750,184 @@ class EditRecordDialog(tk.Toplevel):
         self.destroy()
 
 
+class UpdateDialog(tk.Toplevel):
+    """Help > Controleer op updates: asks GitHub for the newest release and,
+    when it is newer, offers to download and start the installer."""
+
+    def __init__(self, master, on_quit_for_install=None):
+        super().__init__(master)
+        self.on_quit_for_install = on_quit_for_install
+        self.title("Controleren op updates")
+        self.resizable(False, False)
+        self.transient(master)
+        self.release = None
+        self.asset = None
+        self._box = []
+        self._progress = [0, 0]
+
+        frame = ttk.Frame(self, padding=18)
+        frame.pack(fill="both", expand=True)
+        self.var_text = tk.StringVar(value="Bezig met controleren bij GitHub...")
+        ttk.Label(frame, textvariable=self.var_text, wraplength=420, justify="left").pack(
+            anchor="w")
+        self.bar = ttk.Progressbar(frame, mode="indeterminate", length=420)
+        self.bar.pack(fill="x", pady=(12, 0))
+        self.bar.start(15)
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x", pady=(16, 0))
+        self.btn_close = ttk.Button(buttons, text="Sluiten", style="Licht.TButton",
+                                    command=self.destroy)
+        self.btn_close.pack(side="right")
+        self.btn_action = ttk.Button(buttons, text="", command=lambda: None)
+
+        self.update_idletasks()
+        try:
+            self.tk.eval(f"tk::PlaceWindow {self} center")
+        except tk.TclError:
+            pass
+        self.lift()
+        self.focus_force()
+        threading.Thread(target=self._check, daemon=True).start()
+        self.after(150, self._poll_check)
+
+    # -- step 1: is there a newer release? --
+    def _check(self):
+        try:
+            self._box.append(("ok", fetch_latest_release()))
+        except UpdateError as exc:
+            self._box.append(("fout", str(exc)))
+        except NET_EXCEPTIONS as exc:
+            self._box.append(("fout", "GitHub is niet bereikbaar: " + describe_net_error(exc)
+                              + "\n(zie Help > Verbindingstest)"))
+
+    def _poll_check(self):
+        if not self.winfo_exists():
+            return
+        if not self._box:
+            self.after(150, self._poll_check)
+            return
+        self.bar.stop()
+        self.bar.pack_forget()
+        kind, value = self._box.pop(0)
+        if kind == "fout":
+            self.var_text.set(value)
+            return
+        self.release = value
+        current = parse_version(APP_VERSION)
+        newest = value["version"]
+        name_new = value["tag"].lstrip("v")
+        if current is not None and newest <= current:
+            self.var_text.set(f"Je gebruikt de nieuwste versie ({APP_VERSION}).")
+            return
+        self.asset = pick_update_asset(value)
+        if self.asset is None:
+            self.var_text.set(f"Versie {name_new} is beschikbaar (jij hebt {APP_VERSION}), "
+                              "maar er is geen installatiebestand voor dit systeem. "
+                              "Open de downloadpagina.")
+            self._show_action("Downloadpagina openen", self._open_page)
+            return
+        mb = f" ({self.asset['size'] / 1e6:.0f} MB)" if self.asset["size"] else ""
+        self.var_text.set(f"Er is een nieuwe versie: {name_new} (jij hebt {APP_VERSION}).\n"
+                          f"Bestand: {self.asset['name']}{mb}\n\n"
+                          "Wil je deze nu downloaden en installeren?")
+        self._show_action("Downloaden en installeren", self._start_download)
+
+    def _show_action(self, text, command):
+        self.btn_action.configure(text=text, command=command)
+        self.btn_action.pack(side="right", padx=(0, 8))
+
+    def _open_page(self):
+        import webbrowser
+        webbrowser.open(RELEASE_PAGE_URL)
+
+    # -- step 2: download (checksum checked when GitHub supplies one) --
+    def _start_download(self):
+        import tempfile
+        self.btn_action.pack_forget()
+        self.btn_close.configure(state="disabled")
+        downloads = os.path.join(os.path.expanduser("~"), "Downloads")
+        folder = downloads if (not sys.platform.startswith("win") and os.path.isdir(downloads)) \
+            else tempfile.mkdtemp(prefix="ddac_update_")
+        self.dest = os.path.join(folder, os.path.basename(self.asset["name"]))
+        self.bar.configure(mode="determinate", maximum=100, value=0)
+        self.bar.pack(fill="x", pady=(12, 0), before=self.btn_close.master)
+        self.var_text.set(f"Downloaden: {self.asset['name']} ...")
+        threading.Thread(target=self._download, daemon=True).start()
+        self.after(150, self._poll_download)
+
+    def _download(self):
+        def progress(done, total):
+            self._progress[:] = [done, total]
+        try:
+            sha = download_file(self.asset["url"], self.dest, progress)
+            want = self.asset["sha256"]
+            if want and sha.lower() != want:
+                try:
+                    os.remove(self.dest)
+                except OSError:
+                    pass
+                raise UpdateError("Het gedownloade bestand klopt niet met de controlesom "
+                                  "van GitHub. Het is verwijderd; probeer het later opnieuw.")
+            self._box.append(("ok", self.dest))
+        except UpdateError as exc:
+            self._box.append(("fout", str(exc)))
+        except (NET_EXCEPTIONS) as exc:
+            self._box.append(("fout", "Downloaden is mislukt: " + describe_net_error(exc)))
+
+    def _poll_download(self):
+        if not self.winfo_exists():
+            return
+        done, total = self._progress
+        if total:
+            self.bar.configure(value=min(100, 100.0 * done / total))
+        if not self._box:
+            self.after(150, self._poll_download)
+            return
+        self.btn_close.configure(state="normal")
+        kind, value = self._box.pop(0)
+        if kind == "fout":
+            self.bar.pack_forget()
+            self.var_text.set(value)
+            return
+        self.bar.configure(value=100)
+        self._launch(value)
+
+    # -- step 3: start the installer --
+    def _launch(self, path):
+        if sys.platform.startswith("win"):
+            self.var_text.set("Download klaar. De installatie start nu; DDAC Exporter wordt "
+                              "afgesloten zodat de installatie kan doorgaan.")
+            try:
+                os.startfile(path)  # type: ignore[attr-defined]
+            except OSError as exc:
+                self.var_text.set(f"Kon de installatie niet starten: {exc}\nHet bestand staat in:\n{path}")
+                return
+            if self.on_quit_for_install:
+                self.after(1500, self.on_quit_for_install)
+            return
+        # Linux: installing a .deb needs administrator rights, so hand over to
+        # the software installer or show the command for a terminal.
+        opened = False
+        try:
+            import subprocess
+            subprocess.Popen(["xdg-open", path], stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+            opened = True
+        except (OSError, ValueError):
+            pass
+        self.var_text.set(
+            "Download klaar: " + path + "\n\n"
+            + ("Het pakket wordt geopend in je softwarebeheer; kies daar Installeren.\n"
+               if opened else "")
+            + "Of installeer via een terminal:\n  sudo apt install " + shlex_quote(path)
+            + "\n\nStart DDAC Exporter daarna opnieuw.")
+
+
+def shlex_quote(text):
+    import shlex
+    return shlex.quote(text)
+
+
 class ResultsDialog(tk.Toplevel):
     """
     "Mijn resultaten": the published results of the contest robot for the
@@ -2067,6 +2328,7 @@ class DdacExporterApp:
             view_menu.add_radiobutton(label=label, value=value, variable=self.var_theme,
                                       command=self.change_theme)
         help_menu = tk.Menu(self.root, tearoff=False, font=self._nav_font)
+        help_menu.add_command(label="Controleer op updates...", command=self.show_update_check)
         help_menu.add_command(label="Verbindingstest...", command=self.show_connection_test)
         help_menu.add_command(label="Over", command=self.show_about)
         self._nav_menus = [view_menu, help_menu]
@@ -2169,6 +2431,9 @@ class DdacExporterApp:
         style_tree_tags(self.cal_tree)
         self.settings["theme"] = mode
         save_settings(self.settings)
+
+    def show_update_check(self):
+        UpdateDialog(self.root, on_quit_for_install=self.root.destroy)
 
     def show_connection_test(self):
         """Run the connection test in the background and show the report."""
