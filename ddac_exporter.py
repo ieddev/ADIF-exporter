@@ -98,7 +98,7 @@ except ImportError:
 # ---------------------------------------------------------------------------
 
 APP_NAME = "DDAC Exporter"
-APP_VERSION = "2026.12-1"
+APP_VERSION = "2026.12-2"
 APP_AUTHOR = "Gert de Haan"
 APP_AUTHOR_CREDIT = "with Claude.AI"
 APP_AUTHOR_EMAIL = "ieddev@gmail.com"
@@ -1564,11 +1564,7 @@ class SettingsDialog(tk.Toplevel):
             e_ant.configure(state=state)
 
     def center_over(self, master):
-        self.update_idletasks()
-        try:
-            self.tk.eval(f"tk::PlaceWindow {self} center")
-        except tk.TclError:
-            pass
+        center_over_parent(self, master)
 
     def _pick_logs(self, add):
         """Choose logfile(s) (several at once); 'add' keeps the ones already listed."""
@@ -1696,11 +1692,7 @@ class EditRecordDialog(tk.Toplevel):
         self.grab_set()
 
     def center_over(self, master):
-        self.update_idletasks()
-        try:
-            self.tk.eval(f"tk::PlaceWindow {self} center")
-        except tk.TclError:
-            pass
+        center_over_parent(self, master)
 
     def _current_values(self):
         updated = dict(self.record)
@@ -1814,11 +1806,7 @@ class UpdateDialog(tk.Toplevel):
         self.btn_close.pack(side="right")
         self.btn_action = ttk.Button(buttons, text="", command=lambda: None)
 
-        self.update_idletasks()
-        try:
-            self.tk.eval(f"tk::PlaceWindow {self} center")
-        except tk.TclError:
-            pass
+        center_over_parent(self, master)
         self.lift()
         self.focus_force()
         threading.Thread(target=self._check, daemon=True).start()
@@ -1962,6 +1950,24 @@ def shlex_quote(text):
     return shlex.quote(text)
 
 
+def center_over_parent(win, parent):
+    """Place a dialog in the middle of the main window (kept on the screen),
+    so every pop-up opens in the same place."""
+    win.update_idletasks()
+    try:
+        w, h = win.winfo_reqwidth(), win.winfo_reqheight()
+        size = win.geometry().split("+")[0].split("x")   # fixed size, if one was set
+        if len(size) == 2 and int(size[0]) > 1 and int(size[1]) > 1:
+            w, h = int(size[0]), int(size[1])
+        x = parent.winfo_rootx() + (parent.winfo_width() - w) // 2
+        y = parent.winfo_rooty() + (parent.winfo_height() - h) // 2
+        x = max(0, min(x, win.winfo_screenwidth() - w))
+        y = max(0, min(y, win.winfo_screenheight() - h))
+        win.geometry(f"+{x}+{y}")
+    except tk.TclError:
+        pass
+
+
 class ResultsDialog(tk.Toplevel):
     """
     "Mijn resultaten": the published results of the contest robot for the
@@ -2019,6 +2025,7 @@ class ResultsDialog(tk.Toplevel):
             fill="x", pady=(4, 8))
         ttk.Button(frame, text="Sluiten", style="Licht.TButton", command=self.destroy).pack(anchor="e")
 
+        center_over_parent(self, master)
         self.update()
         self.lift()
         self.focus_force()
@@ -2133,6 +2140,7 @@ class ResultsDialog(tk.Toplevel):
                 "" if row.get(k) is None else row.get(k) for k in keys], tags=tags)
         tree.pack(fill="both", expand=True, padx=8, pady=8)
         ttk.Button(win, text="Sluiten", style="Licht.TButton", command=win.destroy).pack(pady=(0, 8))
+        center_over_parent(win, self)
 
 
 class DdacExporterApp:
@@ -2495,6 +2503,7 @@ class DdacExporterApp:
 
         ttk.Button(buttons, text="Kopieer", style="Licht.TButton", command=copy).pack(side="left")
         ttk.Button(buttons, text="Sluiten", style="Licht.TButton", command=win.destroy).pack(side="right")
+        center_over_parent(win, self.root)
         box = []
         threading.Thread(target=lambda: box.append(connection_test()), daemon=True).start()
 
@@ -2531,7 +2540,7 @@ class DdacExporterApp:
                   justify="center", style="Zacht.TLabel").pack(pady=(0, 12))
 
         ttk.Button(frame, text="Sluiten", style="Licht.TButton", command=about.destroy).pack()
-        self.center_window(about)
+        center_over_parent(about, self.root)
         about.update()
         about.lift()
         about.focus_force()
