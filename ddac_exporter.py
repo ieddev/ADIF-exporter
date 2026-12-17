@@ -1222,6 +1222,14 @@ def apply_theme(root, mode):
     style.map("TCheckbutton", background=[("active", c["kaart"])])
     style.map("TRadiobutton", background=[("active", c["kaart"])])
     style.configure("TSeparator", background=c["lijn"])
+    style.configure("TNotebook", background=c["kaart"], bordercolor=c["lijn"],
+                    lightcolor=c["lijn"], darkcolor=c["lijn"], tabmargins=(0, 0, 0, 0))
+    style.configure("TNotebook.Tab", background=c["bg"], foreground=c["zacht"],
+                    padding=(16, 8), bordercolor=c["lijn"], lightcolor=c["bg"],
+                    darkcolor=c["bg"], font=(family, 10))
+    style.map("TNotebook.Tab", background=[("selected", c["kaart"])],
+              foreground=[("selected", c["blauw"])],
+              lightcolor=[("selected", c["kaart"])], darkcolor=[("selected", c["kaart"])])
 
     style.configure("TButton", background=c["knop"], foreground="#ffffff",
                     bordercolor=c["knop"], lightcolor=c["knop"], darkcolor=c["knop"],
@@ -1294,8 +1302,15 @@ class SettingsDialog(tk.Toplevel):
         self.resizable(False, False)
         self.transient(master)
 
-        frame = ttk.Frame(self, padding=16)
-        frame.pack(fill="both", expand=True)
+        outer = ttk.Frame(self, padding=(16, 16, 16, 12))
+        outer.pack(fill="both", expand=True)
+        notebook = ttk.Notebook(outer)
+        notebook.pack(fill="both", expand=True)
+        tab_station = ttk.Frame(notebook, padding=14)
+        tab_banden = ttk.Frame(notebook, padding=14)
+        notebook.add(tab_station, text="Station & logbestand")
+        notebook.add(tab_banden, text="Banden")
+        frame = tab_station
 
         row = 0
         ttk.Label(frame, text="Algemeen", style="Sectie.TLabel").grid(
@@ -1314,6 +1329,25 @@ class SettingsDialog(tk.Toplevel):
             ttk.Label(frame, text=label).grid(row=row, column=0, sticky="w", pady=3)
             ttk.Entry(frame, textvariable=var, width=20).grid(row=row, column=1, sticky="w", pady=3)
             row += 1
+
+        ttk.Separator(frame, orient="horizontal").grid(
+            row=row, column=0, columnspan=4, sticky="ew", pady=10)
+        row += 1
+
+        ttk.Label(frame, text="Logbestand(en) -- meerdere bestanden worden samengevoegd",
+                  style="Sectie.TLabel").grid(
+            row=row, column=0, columnspan=4, sticky="w", pady=(0, 6))
+        row += 1
+        self.var_adif = tk.StringVar(value=settings.get("last_adif_path", ""))
+        ttk.Entry(frame, textvariable=self.var_adif, width=48).grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=3)
+        ttk.Button(frame, text="Bladeren...", style="Licht.TButton",
+                   command=lambda: self._pick_logs(add=False)).grid(
+            row=row, column=2, padx=(8, 0))
+        ttk.Button(frame, text="Toevoegen...", style="Licht.TButton",
+                   command=lambda: self._pick_logs(add=True)).grid(
+            row=row, column=3, padx=(6, 0))
+        row += 1
 
         ttk.Separator(frame, orient="horizontal").grid(
             row=row, column=0, columnspan=4, sticky="ew", pady=10)
@@ -1338,10 +1372,9 @@ class SettingsDialog(tk.Toplevel):
             row=row, column=0, columnspan=4, sticky="w", pady=(2, 0))
         row += 1
 
-        ttk.Separator(frame, orient="horizontal").grid(
-            row=row, column=0, columnspan=4, sticky="ew", pady=10)
-        row += 1
-
+        # Second tab: bands
+        frame = tab_banden
+        row = 0
         ttk.Label(frame, text="Banden waaraan je meedoet",
                   style="Sectie.TLabel").grid(
             row=row, column=0, columnspan=4, sticky="w", pady=(0, 4))
@@ -1391,8 +1424,8 @@ class SettingsDialog(tk.Toplevel):
             row += 1
         self._sync_band_rows()
 
-        btn_frame = ttk.Frame(frame)
-        btn_frame.grid(row=row, column=0, columnspan=4, pady=(14, 0), sticky="e")
+        btn_frame = ttk.Frame(outer)
+        btn_frame.pack(fill="x", pady=(12, 0))
         ttk.Button(btn_frame, text="Annuleren", style="Licht.TButton", command=self.destroy).pack(side="right", padx=(6, 0))
         ttk.Button(btn_frame, text="Opslaan", command=self.save).pack(side="right")
 
@@ -1420,6 +1453,19 @@ class SettingsDialog(tk.Toplevel):
         except tk.TclError:
             pass
 
+    def _pick_logs(self, add):
+        """Choose logfile(s) (several at once); 'add' keeps the ones already listed."""
+        paths = filedialog.askopenfilenames(
+            parent=self, title="Voeg ADIF-bestand(en) toe" if add else "Kies ADIF-bestand(en)",
+            filetypes=[("ADIF-bestanden", "*.adi *.adif"), ("Alle bestanden", "*.*")])
+        if not paths:
+            return
+        current = split_paths(self.var_adif.get()) if add else []
+        for p in paths:
+            if p not in current:
+                current.append(p)
+        self.var_adif.set(join_paths(current))
+
     def save(self):
         active = [b for b in BANDS if self.active_vars[b].get()]
         if not active:
@@ -1438,6 +1484,7 @@ class SettingsDialog(tk.Toplevel):
         self.settings["station_callsign"] = self.var_station.get().strip()
         self.settings["operator"] = self.var_operator.get().strip()
         self.settings["my_gridsquare"] = self.var_grid.get().strip()
+        self.settings["last_adif_path"] = self.var_adif.get().strip()
         self.settings["qrz_username"] = self.var_qrz_user.get().strip()
         self.settings["qrz_password"] = self.var_qrz_pass.get()
         _QRZ_SESSION["key"] = None   # new login data -> log in again
@@ -1829,56 +1876,19 @@ class DdacExporterApp:
             except tk.TclError:
                 pass
 
-        self.build_menu()
+        # Logfile(s), callsign and operator live in Settings (they rarely
+        # change); the variables stay here because the whole workflow uses them.
+        self.var_adif_path = tk.StringVar(value=self.settings.get("last_adif_path", ""))
+        self.var_station = tk.StringVar(value=self.settings.get("station_callsign", ""))
+        self.var_operator = tk.StringVar(value=self.settings.get("operator", ""))
+        self.var_band = tk.StringVar(value=self.settings.get("last_band", BANDS[0]))
+        self.var_band_info = tk.StringVar()
+
         self.build_header()
+        self.build_nav()
 
         outer = ttk.Frame(root, padding=16, style="Page.TFrame")
         outer.pack(fill="both", expand=True)
-
-        # -- source file --
-        src_frame = ttk.LabelFrame(
-            outer, style="Kaart.TLabelframe", text="Logbestand(en) -- meerdere bestanden worden samengevoegd",
-            padding=10)
-        src_frame.pack(fill="x", pady=(0, 10))
-
-        self.var_adif_path = tk.StringVar(value=self.settings.get("last_adif_path", ""))
-        ttk.Entry(src_frame, textvariable=self.var_adif_path, width=50).grid(
-            row=0, column=0, sticky="w")
-        ttk.Button(src_frame, text="Bladeren...", style="Licht.TButton", command=self.browse_adif).grid(
-            row=0, column=1, padx=(6, 0))
-        ttk.Button(src_frame, text="Toevoegen...", style="Licht.TButton", command=self.add_adif).grid(
-            row=0, column=2, padx=(6, 0))
-
-        # -- contact/station info --
-        # Station and Band side by side, so the results list gets more room.
-        top_row = ttk.Frame(outer, style="Page.TFrame")
-        top_row.pack(fill="x", pady=(0, 10))
-        who_frame = ttk.LabelFrame(top_row, style="Kaart.TLabelframe", text="Station", padding=10)
-        who_frame.pack(side="left", fill="y")
-
-        self.var_station = tk.StringVar(value=self.settings.get("station_callsign", ""))
-        self.var_operator = tk.StringVar(value=self.settings.get("operator", ""))
-
-        ttk.Label(who_frame, text="Roepnaam:").grid(row=0, column=0, sticky="w")
-        ttk.Entry(who_frame, textvariable=self.var_station, width=16).grid(
-            row=0, column=1, sticky="w", padx=(6, 20))
-        ttk.Label(who_frame, text="Operator (optioneel):").grid(row=0, column=2, sticky="w")
-        ttk.Entry(who_frame, textvariable=self.var_operator, width=16).grid(
-            row=0, column=3, sticky="w", padx=(6, 0))
-
-        # -- band + settings display --
-        band_frame = ttk.LabelFrame(top_row, style="Kaart.TLabelframe", text="Band", padding=10)
-        band_frame.pack(side="left", fill="both", expand=True, padx=(10, 0))
-
-        self.var_band = tk.StringVar(value=self.settings.get("last_band", BANDS[0]))
-        self.band_combo = ttk.Combobox(band_frame, textvariable=self.var_band,
-                                        values=BANDS, state="readonly", width=10)
-        self.band_combo.grid(row=0, column=0, sticky="w")
-        self.band_combo.bind("<<ComboboxSelected>>", lambda e: self._on_band_chosen())
-
-        self.var_band_info = tk.StringVar()
-        ttk.Label(band_frame, textvariable=self.var_band_info, style="Zacht.TLabel").grid(
-            row=0, column=1, sticky="w", padx=(14, 0))
 
         # -- date/time window --
         time_frame = ttk.LabelFrame(outer, style="Kaart.TLabelframe", text="Datum & tijdvenster (UTC)", padding=10)
@@ -1946,15 +1956,18 @@ class DdacExporterApp:
         # -- action buttons --
         action_frame = ttk.Frame(outer, style="Page.TFrame")
         action_frame.pack(fill="x", pady=(0, 10))
+        ttk.Label(action_frame, text="Band:", style="Page.TLabel").pack(side="left")
+        self.band_combo = ttk.Combobox(action_frame, textvariable=self.var_band,
+                                        values=BANDS, state="readonly", width=8)
+        self.band_combo.pack(side="left", padx=(6, 14))
+        self.band_combo.bind("<<ComboboxSelected>>", lambda e: self._on_band_chosen())
         ttk.Button(action_frame, text="Laad & Valideer", command=self.load_and_validate).pack(
             side="left")
         self.btn_export = ttk.Button(action_frame, text="Exporteer", command=self.do_export,
                                       state="disabled")
         self.btn_export.pack(side="left", padx=(8, 0))
-        ttk.Button(action_frame, text="Statistiek", style="Licht.TButton", command=self.show_statistics).pack(
-            side="left", padx=(8, 0))
-        ttk.Button(action_frame, text="Mijn resultaten", style="Licht.TButton", command=self.show_results).pack(
-            side="left", padx=(8, 0))
+        ttk.Label(action_frame, textvariable=self.var_band_info, style="Page.TLabel").pack(
+            side="left", padx=(16, 0))
 
         self.var_status = tk.StringVar(value="Klaar om te laden.")
         ttk.Label(outer, textvariable=self.var_status, style="Page.TLabel").pack(
@@ -2033,27 +2046,73 @@ class DdacExporterApp:
             y = max((screen_height - height) // 2, 0)
             win.geometry(f"{width}x{height}+{x}+{y}")
 
-    def build_menu(self):
-        menubar = tk.Menu(self.root)
-
-        settings_menu = tk.Menu(menubar, tearoff=False)
-        settings_menu.add_command(label="Instellingen...", command=self.open_settings)
-        menubar.add_cascade(label="Instellingen", menu=settings_menu)
-
-        view_menu = tk.Menu(menubar, tearoff=False)
+    def build_nav(self):
+        """Navigation bar under the header (like AX25Chat) instead of the
+        small native menu bar: big click targets, same look on every system."""
+        import tkinter.font as tkfont
         self.var_theme = tk.StringVar(value=self.settings.get("theme", "auto"))
+        base = tkfont.nametofont("TkDefaultFont")
+        self._nav_font = tkfont.Font(family=base.actual("family"), size=11)
+        self._nav_font_bold = tkfont.Font(family=base.actual("family"), size=11, weight="bold")
+
+        self.nav = tk.Frame(self.root, padx=8, pady=4)
+        self.nav.pack(fill="x")
+        self._nav_line = tk.Frame(self.root, height=1)
+        self._nav_line.pack(fill="x")
+        self._nav_items = []
+
+        view_menu = tk.Menu(self.root, tearoff=False, font=self._nav_font)
         for value, label in (("auto", "Automatisch (volgt het systeem)"),
                              ("light", "Licht"), ("dark", "Donker")):
             view_menu.add_radiobutton(label=label, value=value, variable=self.var_theme,
                                       command=self.change_theme)
-        menubar.add_cascade(label="Weergave", menu=view_menu)
-
-        help_menu = tk.Menu(menubar, tearoff=False)
+        help_menu = tk.Menu(self.root, tearoff=False, font=self._nav_font)
         help_menu.add_command(label="Verbindingstest...", command=self.show_connection_test)
         help_menu.add_command(label="Over", command=self.show_about)
-        menubar.add_cascade(label="Help", menu=help_menu)
+        self._nav_menus = [view_menu, help_menu]
 
-        self.root.config(menu=menubar)
+        def add(text, command=None, menu=None, side="left"):
+            label = tk.Label(self.nav, text=text + ("  \u25be" if menu else ""),
+                             padx=14, pady=7, cursor="hand2", font=self._nav_font)
+            label.pack(side=side, padx=(0, 2))
+
+            def hover(on, lab=label):
+                c = THEME
+                if on:
+                    lab.configure(background=c["blauw_z"], foreground=c["blauw"])
+                else:
+                    lab.configure(background=c["kaart"], foreground=c["tekst"])
+
+            def click(_event, menu=menu, command=command, lab=label):
+                if menu is not None:
+                    x = lab.winfo_rootx()
+                    y = lab.winfo_rooty() + lab.winfo_height()
+                    try:
+                        menu.tk_popup(x, y)
+                    finally:
+                        menu.grab_release()
+                elif command is not None:
+                    command()
+
+            label.bind("<Enter>", lambda e: hover(True))
+            label.bind("<Leave>", lambda e: hover(False))
+            label.bind("<Button-1>", click)
+            self._nav_items.append(label)
+            return label
+
+        add("Instellingen", command=self.open_settings)
+        add("Statistiek", command=self.show_statistics)
+        add("Mijn resultaten", command=self.show_results)
+        add("Help", menu=help_menu, side="right")
+        add("Weergave", menu=view_menu, side="right")
+        self.style_nav()
+
+    def style_nav(self):
+        c = THEME
+        self.nav.configure(background=c["kaart"])
+        self._nav_line.configure(background=c["lijn"])
+        for label in self._nav_items:
+            label.configure(background=c["kaart"], foreground=c["tekst"])
 
     def build_header(self):
         """Blue header band with logo, title and version (as in AX25Chat)."""
@@ -2070,13 +2129,23 @@ class DdacExporterApp:
         text_box.pack(side="left")
         self._hdr_title = tk.Label(text_box, text=APP_NAME, anchor="w")
         self._hdr_title.pack(anchor="w")
-        self._hdr_sub = tk.Label(
-            text_box, text="Van je WSJT-X-log naar het ContestRobot-bestand", anchor="w")
+        self._hdr_sub = tk.Label(text_box, text="", anchor="w")
         self._hdr_sub.pack(anchor="w")
+        for var in (self.var_station, self.var_adif_path):
+            var.trace_add("write", lambda *a: self.update_header_info())
         self._hdr_pill = tk.Label(self.header, text=f"v{APP_VERSION}", padx=10, pady=2)
         self._hdr_pill.pack(side="right")
         self._hdr_box = text_box
         self.style_header()
+        self.update_header_info()
+
+    def update_header_info(self):
+        """Subtitle of the header: callsign and number of logfiles."""
+        call = self.var_station.get().strip() or "roepnaam nog niet ingesteld"
+        n = len(split_paths(self.var_adif_path.get()))
+        logs = ("geen logbestand gekozen" if n == 0 else
+                "1 logbestand" if n == 1 else f"{n} logbestanden")
+        self._hdr_sub.configure(text=f"{call} \u00b7 {logs}")
 
     def style_header(self):
         c = THEME
@@ -2095,6 +2164,7 @@ class DdacExporterApp:
         mode = self.var_theme.get()
         apply_theme(self.root, mode)
         self.style_header()
+        self.style_nav()
         style_tree_tags(self.tree)
         style_tree_tags(self.cal_tree)
         self.settings["theme"] = mode
@@ -2165,6 +2235,7 @@ class DdacExporterApp:
     def _on_settings_saved(self):
         self.var_station.set(self.settings["station_callsign"])
         self.var_operator.set(self.settings["operator"])
+        self.var_adif_path.set(self.settings.get("last_adif_path", ""))
         self._apply_active_bands()
         self.refresh_band_info()
 
@@ -2378,7 +2449,9 @@ class DdacExporterApp:
         """The chosen files, or None (after an error message) when unusable."""
         paths = split_paths(self.var_adif_path.get())
         if not paths:
-            messagebox.showerror(APP_NAME, "Kies eerst een geldig ADIF-bestand.")
+            if messagebox.askyesno(APP_NAME, "Er is nog geen logbestand gekozen.\n"
+                                             "Instellingen nu openen?"):
+                self.open_settings()
             return None
         missing = [p for p in paths if not os.path.isfile(p)]
         if missing:
