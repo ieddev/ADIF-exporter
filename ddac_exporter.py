@@ -255,6 +255,7 @@ DEFAULT_SETTINGS = {
     "last_band": BANDS[0],
     # Look of the window: "auto" (follow the system), "light" or "dark".
     "theme": "auto",
+    "accent": "blauw",
     # Optional QRZ.com login, used only to look up a missing locator by callsign.
     "qrz_username": "",
     "qrz_password": "",
@@ -279,6 +280,8 @@ def load_settings():
                     settings[key] = saved[key]
             if saved.get("theme") in ("auto", "light", "dark"):
                 settings["theme"] = saved["theme"]
+            if saved.get("accent") in ACCENTS:
+                settings["accent"] = saved["accent"]
             active = saved.get("active_bands")
             if isinstance(active, list):
                 active = [b for b in BANDS if b in active]
@@ -1203,6 +1206,34 @@ PALETTES = {
 }
 THEME = dict(PALETTES["light"])  # the palette currently in use
 
+# Accent colours the user can choose (Weergave > Kleur). Each one overrides
+# only the accent entries of the light / dark palette; everything else
+# (backgrounds, text, red/green status colours) stays the same.
+ACCENT_KEYS = ("blauw", "knop", "knop_hover", "kop", "kop_pill", "blauw_z", "kop_zacht")
+ACCENTS = {
+    "blauw": ("Blauw", {
+        "light": ("#1d4f91", "#1d4f91", "#173f75", "#1d4f91", "#3a68a6", "#e8eef8", "#d5e0f2"),
+        "dark": ("#8ab4f8", "#3d6fb6", "#4b80c9", "#173a6b", "#2c5189", "#1c2a40", "#c3d3ee"),
+    }),
+    "groen": ("Groen", {
+        "light": ("#1b6e4a", "#1b6e4a", "#14563a", "#1b6e4a", "#3f8a68", "#e6f3ec", "#d2eadd"),
+        "dark": ("#7fd1a3", "#2f8a5f", "#3a9d6f", "#14432f", "#25644a", "#17302a", "#bfe3d0"),
+    }),
+    "oranje": ("Oranje", {
+        "light": ("#b45309", "#b45309", "#92400e", "#b45309", "#d0762a", "#fdf0e3", "#fbe2c8"),
+        "dark": ("#f6ae55", "#c2660e", "#d4781f", "#6b3508", "#8e4c12", "#33230f", "#f3d3ae"),
+    }),
+    "paars": ("Paars", {
+        "light": ("#5b3fa3", "#5b3fa3", "#47318a", "#5b3fa3", "#7a60b8", "#eee9f8", "#e0d8f3"),
+        "dark": ("#c4b0f5", "#6f52bd", "#8064cf", "#3a2870", "#55409a", "#251d3a", "#d6cbf1"),
+    }),
+    "antraciet": ("Antraciet", {
+        "light": ("#3b4450", "#3b4450", "#2a313a", "#3b4450", "#5b6573", "#eceef1", "#d9dde2"),
+        "dark": ("#b8c2cf", "#55606e", "#66727f", "#2a2f36", "#424a55", "#23282e", "#c5ccd6"),
+    }),
+}
+DEFAULT_ACCENT = "blauw"
+
 
 def system_prefers_dark():
     """True when the operating system is set to a dark theme (Windows and
@@ -1237,13 +1268,16 @@ def ui_font_family():
     return "Segoe UI" if sys.platform.startswith("win") else "TkDefaultFont"
 
 
-def apply_theme(root, mode):
+def apply_theme(root, mode, accent=DEFAULT_ACCENT):
     """Select the palette and (re)configure all ttk styles. Safe to call
     again while the window is open (ttk widgets follow immediately)."""
     import tkinter.font as tkfont
     name = resolve_theme(mode)
     THEME.clear()
     THEME.update(PALETTES[name])
+    if accent not in ACCENTS:
+        accent = DEFAULT_ACCENT
+    THEME.update(dict(zip(ACCENT_KEYS, ACCENTS[accent][1][name])))
     c = THEME
     style = ttk.Style(root)
     try:
@@ -2120,7 +2154,8 @@ class DdacExporterApp:
 
         root.title(f"{APP_NAME} v{APP_VERSION}")
         root.resizable(False, True)
-        apply_theme(root, self.settings.get("theme", "auto"))
+        apply_theme(root, self.settings.get("theme", "auto"),
+                    self.settings.get("accent", DEFAULT_ACCENT))
 
         # Own icon instead of the default Tk feather: window, taskbar and
         # every dialog (iconphoto default=True applies to all Toplevels).
@@ -2312,7 +2347,8 @@ class DdacExporterApp:
         small native menu bar: big click targets, same look on every system."""
         import tkinter.font as tkfont
         self.var_theme = tk.StringVar(value=self.settings.get("theme", "auto"))
-        base = tkfont.nametofont("TkDefaultFont")
+        self.var_accent = tk.StringVar(value=self.settings.get("accent", DEFAULT_ACCENT))
+        base =tkfont.nametofont("TkDefaultFont")
         self._nav_font = tkfont.Font(family=base.actual("family"), size=11)
         self._nav_font_bold = tkfont.Font(family=base.actual("family"), size=11, weight="bold")
 
@@ -2327,7 +2363,11 @@ class DdacExporterApp:
                              ("light", "Licht"), ("dark", "Donker")):
             view_menu.add_radiobutton(label=label, value=value, variable=self.var_theme,
                                       command=self.change_theme)
-        help_menu = tk.Menu(self.root, tearoff=False, font=self._nav_font)
+        view_menu.add_separator()
+        for value, (label, _colors) in ACCENTS.items():
+            view_menu.add_radiobutton(label="Kleur: " + label, value=value,
+                                      variable=self.var_accent, command=self.change_theme)
+        help_menu =tk.Menu(self.root, tearoff=False, font=self._nav_font)
         help_menu.add_command(label="Controleer op updates...", command=self.show_update_check)
         help_menu.add_command(label="Verbindingstest...", command=self.show_connection_test)
         help_menu.add_command(label="Over", command=self.show_about)
@@ -2422,14 +2462,17 @@ class DdacExporterApp:
                                  font=(family, 10))
 
     def change_theme(self):
-        """Weergave menu: switch light/dark/automatic right away and remember it."""
+        """Weergave menu: switch light/dark/automatic and the accent colour
+        right away and remember both."""
         mode = self.var_theme.get()
-        apply_theme(self.root, mode)
+        accent = self.var_accent.get()
+        apply_theme(self.root, mode, accent)
         self.style_header()
         self.style_nav()
         style_tree_tags(self.tree)
         style_tree_tags(self.cal_tree)
         self.settings["theme"] = mode
+        self.settings["accent"] = accent
         save_settings(self.settings)
 
     def show_update_check(self):
