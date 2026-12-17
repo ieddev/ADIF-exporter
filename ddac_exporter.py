@@ -98,7 +98,7 @@ except ImportError:
 # ---------------------------------------------------------------------------
 
 APP_NAME = "DDAC Exporter"
-APP_VERSION = "2026.12-2"
+APP_VERSION = "2026.12-3"
 APP_AUTHOR = "Gert de Haan"
 APP_AUTHOR_CREDIT = "with Claude.AI"
 APP_AUTHOR_EMAIL = "ieddev@gmail.com"
@@ -1920,6 +1920,7 @@ class UpdateDialog(tk.Toplevel):
             self.var_text.set("Download klaar. De installatie start nu; DDAC Exporter wordt "
                               "afgesloten zodat de installatie kan doorgaan.")
             try:
+                reset_pyinstaller_environment()
                 os.startfile(path)  # type: ignore[attr-defined]
             except OSError as exc:
                 self.var_text.set(f"Kon de installatie niet starten: {exc}\nHet bestand staat in:\n{path}")
@@ -1948,6 +1949,18 @@ class UpdateDialog(tk.Toplevel):
 def shlex_quote(text):
     import shlex
     return shlex.quote(text)
+
+
+def reset_pyinstaller_environment():
+    """Make sure a program we start (the installer, and through it the new
+    DDAC Exporter) does not inherit the PyInstaller variables of this running
+    copy. Otherwise the new copy tries to use this copy's temporary folder
+    (_MEI...), which is deleted as soon as we quit, and fails with
+    'Failed to load Python DLL'."""
+    for key in list(os.environ):
+        if key.startswith("_PYI_") or key == "_MEIPASS2":
+            del os.environ[key]
+    os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
 
 
 def center_over_parent(win, parent):
