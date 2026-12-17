@@ -742,6 +742,7 @@ PSK_MIN_GAP_SECONDS = 10                # never two queries closer together
 PSK_REPORT_LIMIT = 1000
 _PSK_CACHE = {}                         # callsign -> (monotonic time, reports)
 _PSK_LAST = {"t": -1e9}
+_psk_sleep = time.sleep
 
 
 class PskError(Exception):
@@ -769,9 +770,10 @@ def _psk_fetch(callsign):
     cached = _PSK_CACHE.get(callsign)
     if cached and now - cached[0] < PSK_CACHE_SECONDS:
         return cached[1]
-    if now - _PSK_LAST["t"] < PSK_MIN_GAP_SECONDS:
-        raise PskError("PSK Reporter is net bevraagd; wacht even en probeer opnieuw.")
-    _PSK_LAST["t"] = now
+    wait = PSK_MIN_GAP_SECONDS - (now - _PSK_LAST["t"])
+    if wait > 0:
+        _psk_sleep(wait)      # runs in the background thread; keeps the pace polite
+    _PSK_LAST["t"] = time.monotonic()
     params = {"callsign": callsign, "flowStartSeconds": -PSK_WINDOW_SECONDS,
               "rronly": 1, "rptlimit": PSK_REPORT_LIMIT}
     req = urllib.request.Request(
@@ -829,13 +831,42 @@ def psk_pick_grid(callsign, reports, qso_dt):
     return best[1], datetime.fromtimestamp(best[2], tz=timezone.utc), best[3]
 
 
+_CALL_SUFFIXES = {"P", "M", "MM", "AM", "QRP", "A", "B", "LH", "T", "R"}
+
+
+def callsign_variants(callsign):
+    """[exact callsign, home callsign]. 'ON/PD2PC' and 'PD2PC/P' both give
+    'PD2PC' as second entry; a plain callsign gives just itself."""
+    call = (callsign or "").strip().upper()
+    out = [call] if call else []
+    parts = [p for p in call.split("/") if p and p not in _CALL_SUFFIXES]
+    parts = [p for p in parts if any(c.isdigit() for c in p)] or parts
+    if parts:
+        home = max(parts, key=len)
+        if home != call and home not in out:
+            out.append(home)
+    return out
+
+
+def _psk_lookup_variants(variants, qso_dt):
+    """First PSK Reporter hit over the callsign variants, or None."""
+    for var in variants:
+        hit = psk_pick_grid(var, _psk_fetch(var), qso_dt)
+        if hit:
+            return hit + (var,)
+    return None
+
+
 def lookup_grid_online(callsign, qso_dt, username, password, now=None):
     """Locator for a callsign: PSK Reporter first (report near the QSO time),
-    then QRZ.com. -> (grid, explanation in Dutch). Raises QrzError (also
-    QrzNietIngesteld) or NET_EXCEPTIONS when QRZ.com is needed and fails."""
-    callsign = (callsign or "").strip().upper()
-    if not callsign:
+    then QRZ.com. A callsign with a prefix or suffix (ON/PD2PC, PD2PC/P) is
+    also tried as its home callsign. -> (grid, explanation in Dutch). Raises
+    QrzError (also QrzNietIngesteld) or NET_EXCEPTIONS when QRZ.com is needed
+    and fails."""
+    variants = callsign_variants(callsign)
+    if not variants:
         raise QrzError("Dit record heeft geen roepletter.")
+    callsign = variants[0]
     now = now or datetime.now(timezone.utc)
     note = ""
     if qso_dt is None:
@@ -845,9 +876,9 @@ def lookup_grid_online(callsign, qso_dt, username, password, now=None):
                 "PSK Reporter bewaart niet langer.")
     else:
         try:
-            hit = psk_pick_grid(callsign, _psk_fetch(callsign), qso_dt)
+            hit = _psk_lookup_variants(variants, qso_dt)
             if hit:
-                grid, when, role = hit
+                grid, when, role, used = hit
                 minutes = int(round((when - qso_dt).total_seconds() / 60))
                 if minutes == 0:
                     verschil = "op het tijdstip van het QSO"
@@ -858,9 +889,12 @@ def lookup_grid_online(callsign, qso_dt, username, password, now=None):
                                 f"{'na' if minutes > 0 else 'voor'} het QSO")
                 wat = ("ingestelde locator van het station zelf" if role == "receiver"
                        else "door het station uitgezonden locator")
-                return grid, (f"via PSK Reporter ({wat}, rapport van "
+                als = f" als {used}" if used != callsign else ""
+                return grid, (f"via PSK Reporter ({wat}{als}, rapport van "
                               f"{when:%H:%M} UTC, {verschil})")
-            note = "Geen PSK Reporter-rapport van dit station rond het QSO gevonden."
+            gezocht = " / ".join(variants)
+            note = (f"Geen PSK Reporter-rapport van {gezocht} rond het QSO gevonden "
+                    "(het station rapporteert niet, of niet in dit tijdvak).")
         except PskError as exc:
             note = str(exc)
         except NET_EXCEPTIONS as exc:
@@ -868,9 +902,19 @@ def lookup_grid_online(callsign, qso_dt, username, password, now=None):
     if not username or not password:
         raise QrzNietIngesteld(
             f"{note} Vul voor de terugval je QRZ.com-gegevens in bij Instellingen.")
-    grid = qrz_lookup_grid(callsign, username, password)
-    return grid, ("bij QRZ.com. Let op: dat is het adres uit QRZ.com; het station kan "
-                  "elders actief zijn geweest. " + note)
+    last_error = None
+    for var in variants:
+        try:
+            grid = qrz_lookup_grid(var, username, password)
+        except QrzError as exc:
+            if "niet gevonden" in str(exc) and var != variants[-1]:
+                last_error = exc
+                continue
+            raise QrzError(f"{note} {exc}".strip())
+        als = f" (als {var})" if var != callsign else ""
+        return grid, ("bij QRZ.com" + als + ". Let op: dat is het adres uit QRZ.com; "
+                      "het station kan elders actief zijn geweest. " + note)
+    raise QrzError(f"{note} {last_error}".strip())
 
 
 # ---------------------------------------------------------------------------
