@@ -1124,7 +1124,7 @@ def apply_theme(root, mode):
     style.configure("Page.TFrame", background=c["kaart"])
     style.configure("Page.TLabel", background=c["kaart"], foreground=c["zacht"])
     style.configure("Score.TLabel", background=c["kaart"], foreground=c["blauw"],
-                    font=(family, 16, "bold"))
+                    font=(family, 11, "bold"))
     style.configure("TLabelframe", background=c["kaart"], bordercolor=c["lijn"],
                     lightcolor=c["lijn"], darkcolor=c["lijn"], relief="solid",
                     borderwidth=1)
@@ -1687,8 +1687,11 @@ class DdacExporterApp:
             row=0, column=2, padx=(6, 0))
 
         # -- contact/station info --
-        who_frame = ttk.LabelFrame(outer, style="Kaart.TLabelframe", text="Station", padding=10)
-        who_frame.pack(fill="x", pady=(0, 10))
+        # Station and Band side by side, so the results list gets more room.
+        top_row = ttk.Frame(outer, style="Page.TFrame")
+        top_row.pack(fill="x", pady=(0, 10))
+        who_frame = ttk.LabelFrame(top_row, style="Kaart.TLabelframe", text="Station", padding=10)
+        who_frame.pack(side="left", fill="y")
 
         self.var_station = tk.StringVar(value=self.settings.get("station_callsign", ""))
         self.var_operator = tk.StringVar(value=self.settings.get("operator", ""))
@@ -1701,8 +1704,8 @@ class DdacExporterApp:
             row=0, column=3, sticky="w", padx=(6, 0))
 
         # -- band + settings display --
-        band_frame = ttk.LabelFrame(outer, style="Kaart.TLabelframe", text="Band", padding=10)
-        band_frame.pack(fill="x", pady=(0, 10))
+        band_frame = ttk.LabelFrame(top_row, style="Kaart.TLabelframe", text="Band", padding=10)
+        band_frame.pack(side="left", fill="both", expand=True, padx=(10, 0))
 
         self.var_band = tk.StringVar(value=self.settings.get("last_band", BANDS[0]))
         self.band_combo = ttk.Combobox(band_frame, textvariable=self.var_band,
@@ -1800,7 +1803,7 @@ class DdacExporterApp:
         score_frame.pack(fill="x", pady=(0, 10))
         self.var_score = tk.StringVar(value="Nog niets geladen.")
         ttk.Label(score_frame, textvariable=self.var_score,
-                  style="Score.TLabel").pack()
+                  style="Score.TLabel").pack(anchor="w")
 
         # -- results grid --
         grid_frame = ttk.LabelFrame(
@@ -1813,7 +1816,7 @@ class DdacExporterApp:
         headers = ["Call", "Datum", "Tijd", "Band", "Freq", "Mode", "RST-S",
                    "RST-O", "Grid", "Roepnaam", "Operator", "Status"]
 
-        self.tree = ttk.Treeview(grid_frame, columns=columns, show="headings", height=10)
+        self.tree = ttk.Treeview(grid_frame, columns=columns, show="headings", height=12)
         for col, head in zip(columns, headers):
             self.tree.heading(col, text=head)
             self.tree.column(col, width=80, anchor="center")
