@@ -176,11 +176,15 @@
 <!-- /wp:heading -->
 
 <!-- wp:paragraph -->
-<p>Heeft een QSO geen geldige locator, bijvoorbeeld <code>ZZ00</code>? Dubbelklik dan op die regel in de lijst. In het venster waarin je het QSO corrigeert staat naast het veld <em>Gridsquare</em> de knop <strong>Zoek online</strong>. Die zoekt de locator van het tegenstation op bij QRZ.com en vult hem in. Controleer hem nog even en sla het QSO op; de lijst en de score worden direct bijgewerkt. De correctie geldt alleen voor het exportbestand: je eigen logbestand verandert niet.</p>
+<p>Heeft een QSO geen geldige locator, bijvoorbeeld <code>ZZ00</code>? Dubbelklik dan op die regel in de lijst. In het venster waarin je het QSO corrigeert staat naast het veld <em>Gridsquare</em> de knop <strong>Zoek online</strong>. Die zoekt de locator van het tegenstation op: eerst bij PSK Reporter, en als daar niets te vinden is bij QRZ.com. Het programma vult de locator in en meldt erbij waar hij vandaan komt. Controleer hem nog even en sla het QSO op; de lijst en de score worden direct bijgewerkt. De correctie geldt alleen voor het exportbestand: je eigen logbestand verandert niet.</p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph -->
-<p>Daarvoor heb je een QRZ.com-account nodig met een <em>XML-abonnement</em> (dat is een betaald abonnement van QRZ.com). Vul je gebruikersnaam en wachtwoord eenmalig in bij <em>Instellingen → Station &amp; logbestand</em>. Het wachtwoord wordt onversleuteld bewaard in het instellingenbestand op je eigen computer; gebruik dit dus alleen op een computer die je zelf beheert. Zonder gegevens vraagt het programma of je de instellingen wilt openen.</p>
+<p><strong>PSK Reporter</strong> heeft geen account nodig. Het bewaart de ontvangstrapporten van de laatste 24 uur, inclusief de locator die het tegenstation zelf in zijn software heeft ingesteld. Voor een station dat ergens anders actief was dan zijn vaste adres (portable of buitenland) is dat vaak betrouwbaarder dan QRZ.com. Het programma kiest het rapport dat het dichtst bij het tijdstip van het QSO ligt, en alleen als dat binnen zes uur van het QSO valt. Omdat PSK Reporter niet verder terugkijkt dan 24 uur, werkt dit het best als je het log direct na de contest exporteert. Is het QSO ouder, of is er geen rapport, dan valt het programma terug op QRZ.com.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>Voor de terugval op QRZ.com heb je een QRZ.com-account nodig met een <em>XML-abonnement</em> (dat is een betaald abonnement van QRZ.com). Vul je gebruikersnaam en wachtwoord eenmalig in bij <em>Instellingen → Station &amp; logbestand</em>. Het wachtwoord wordt onversleuteld bewaard in het instellingenbestand op je eigen computer; gebruik dit dus alleen op een computer die je zelf beheert. Let op: de locator bij QRZ.com is het vaste adres van het station en hoeft niet te kloppen met waar het station tijdens de contest actief was. Zonder QRZ.com-gegevens vraagt het programma, als PSK Reporter niets vond, of je de instellingen wilt openen.</p>
 <!-- /wp:paragraph -->
 
 <!-- wp:image {"sizeSlug":"large","linkDestination":"none"} -->
