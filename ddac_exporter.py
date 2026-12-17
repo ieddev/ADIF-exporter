@@ -98,7 +98,7 @@ except ImportError:
 # ---------------------------------------------------------------------------
 
 APP_NAME = "DDAC Exporter"
-APP_VERSION = "2026.12-4"
+APP_VERSION = "2026.12-5"
 APP_AUTHOR = "Gert de Haan"
 APP_AUTHOR_CREDIT = "with Claude.AI"
 APP_AUTHOR_EMAIL = "ieddev@gmail.com"
@@ -2292,7 +2292,7 @@ class DdacExporterApp:
 
         # -- score display --
         score_frame = ttk.LabelFrame(
-            outer, style="Kaart.TLabelframe", text="Contest score (unieke stations x unieke 4-char gridlocators)", padding=8)
+            outer, style="Kaart.TLabelframe", text="Contest score (QSO's x unieke 4-char gridlocators)", padding=8)
         score_frame.pack(fill="x", pady=(0, 10))
         self.var_score = tk.StringVar(value="Nog niets geladen.")
         ttk.Label(score_frame, textvariable=self.var_score,
@@ -2966,11 +2966,12 @@ class DdacExporterApp:
     def _update_score_display(self, export_records):
         stations, unique_grid_count, score, _grids = calculate_grid_score(export_records)
         qsos, duplicates, excluded = score_breakdown(export_records)
-        text = (f"{stations} unieke stations  x  {unique_grid_count} unieke gridlocators"
+        # "stations" = every callsign counted once = the QSO points of the rules
+        text = (f"{stations} QSO's  x  {unique_grid_count} unieke gridlocators"
                 f"  =  {score} punten")
         extra = [f"{qsos} QSO's in export"]
         if duplicates:
-            extra.append(f"{duplicates} dubbel")
+            extra.append(f"{duplicates} dubbel (telt niet mee)")
         if excluded:
             extra.append(f"{excluded} uitgesloten (QSO_COMPLETE N/NIL)")
         self.var_score.set(text + "\n(" + ", ".join(extra) + ")")
