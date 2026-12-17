@@ -22,7 +22,7 @@
 ; ============================================================
 
 #define MyAppName "DDAC Exporter"
-#define MyAppVersion "2026.11-8"
+#define MyAppVersion "2026.12-1"
 #define MyAppPublisher "Gert de Haan"
 #define MyAppExeName "DDAC_Exporter.exe"
 #define MyAppIcon "DDAC_Exporter.ico"
