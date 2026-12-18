@@ -67,7 +67,9 @@ No third-party packages required -- only the Python standard library
 distros install it separately, e.g. "sudo apt install python3-tk").
 """
 
+import gzip
 import hashlib
+import io
 import json
 import os
 import re
@@ -98,7 +100,7 @@ except ImportError:
 # ---------------------------------------------------------------------------
 
 APP_NAME = "DDAC Exporter"
-APP_VERSION = "2026.12-6"
+APP_VERSION = "2026.12-7"
 APP_AUTHOR = "Gert de Haan"
 APP_AUTHOR_CREDIT = "with Claude.AI"
 APP_AUTHOR_EMAIL = "ieddev@gmail.com"
@@ -715,6 +717,204 @@ def qrz_lookup_grid(callsign, username, password):
             raise QrzError(f"QRZ.com heeft voor {callsign} geen locator.")
         return grid
     raise QrzError("Inloggen bij QRZ.com is niet gelukt (sessie verlopen).")
+
+
+class QrzNietIngesteld(QrzError):
+    """No QRZ.com login filled in (and PSK Reporter had no answer either)."""
+
+
+# ---------------------------------------------------------------------------
+# Locator lookup via PSK Reporter (no account needed). PSK Reporter keeps the
+# reception reports of the last 24 hours, including the locator the station
+# configured in its own software; that is often more current than QRZ.com for
+# portable or foreign stations. Tried first, QRZ.com is the fallback.
+# Rules of the service (pskreporter.info/pskdev.html): data of 24 hours at most,
+# do not poll, compression welcome; so: one small query per click, cached.
+# ---------------------------------------------------------------------------
+
+PSK_URL = "https://retrieve.pskreporter.info/query"
+PSK_TIMEOUT_SECONDS = 20
+PSK_MAX_BYTES = 4_000_000
+PSK_WINDOW_SECONDS = 24 * 3600          # the most PSK Reporter can look back
+PSK_MAX_DELTA_SECONDS = 6 * 3600        # report may differ this much from the QSO
+PSK_CACHE_SECONDS = 300                 # same callsign: reuse the answer
+PSK_MIN_GAP_SECONDS = 10                # never two queries closer together
+PSK_REPORT_LIMIT = 1000
+_PSK_CACHE = {}                         # callsign -> (monotonic time, reports)
+_PSK_LAST = {"t": -1e9}
+_psk_sleep = time.sleep
+
+
+class PskError(Exception):
+    """PSK Reporter gave no usable answer; text can be shown as it is."""
+
+
+def parse_psk_xml(text):
+    """PSK Reporter XML -> list of dicts with the attributes of every
+    receptionReport element (attribute names as lower case keys)."""
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as exc:
+        raise PskError(f"Onverwacht antwoord van PSK Reporter ({exc})")
+    reports = []
+    for el in root.iter():
+        if el.tag.rsplit("}", 1)[-1].lower() == "receptionreport":
+            reports.append({k.lower(): v for k, v in el.attrib.items()})
+    return reports
+
+
+def _psk_fetch(callsign):
+    """Reception reports of the last 24 hours in which `callsign` was sender or
+    receiver. Raises PskError / NET_EXCEPTIONS."""
+    now = time.monotonic()
+    cached = _PSK_CACHE.get(callsign)
+    if cached and now - cached[0] < PSK_CACHE_SECONDS:
+        return cached[1]
+    wait = PSK_MIN_GAP_SECONDS - (now - _PSK_LAST["t"])
+    if wait > 0:
+        _psk_sleep(wait)      # runs in the background thread; keeps the pace polite
+    _PSK_LAST["t"] = time.monotonic()
+    params = {"callsign": callsign, "flowStartSeconds": -PSK_WINDOW_SECONDS,
+              "rronly": 1, "rptlimit": PSK_REPORT_LIMIT}
+    req = urllib.request.Request(
+        PSK_URL + "?" + urllib.parse.urlencode(params),
+        headers={"User-Agent": f"{APP_NAME}/{APP_VERSION}", "Accept-Encoding": "gzip"})
+    try:
+        with urllib.request.urlopen(req, timeout=PSK_TIMEOUT_SECONDS) as resp:
+            raw = resp.read(PSK_MAX_BYTES + 1)
+            encoding = resp.headers.get("Content-Encoding", "")
+    except urllib.error.HTTPError as exc:
+        if exc.code == 429:
+            raise PskError("PSK Reporter vraagt even te wachten (te vaak bevraagd).")
+        raise PskError(f"PSK Reporter meldt een fout (HTTP {exc.code}).")
+    if len(raw) > PSK_MAX_BYTES:
+        raise PskError("Antwoord van PSK Reporter is te groot.")
+    if "gzip" in encoding.lower():
+        try:
+            raw = gzip.GzipFile(fileobj=io.BytesIO(raw)).read(PSK_MAX_BYTES + 1)
+        except (OSError, EOFError) as exc:
+            raise PskError(f"Onleesbaar antwoord van PSK Reporter ({exc})")
+        if len(raw) > PSK_MAX_BYTES:
+            raise PskError("Antwoord van PSK Reporter is te groot.")
+    reports = parse_psk_xml(raw.decode("utf-8", "replace"))
+    _PSK_CACHE[callsign] = (now, reports)
+    return reports
+
+
+def psk_pick_grid(callsign, reports, qso_dt):
+    """Locator of `callsign` from the report closest in time to the QSO.
+    -> (grid, report_datetime, role) or None. role 'receiver' = the locator
+    the station configured itself; 'sender' = the locator it transmitted.
+    Reports further than PSK_MAX_DELTA_SECONDS from the QSO are ignored."""
+    callsign = callsign.upper()
+    qso_ts = qso_dt.timestamp()
+    best = None
+    for rep in reports:
+        try:
+            ts = int(rep.get("flowstartseconds", ""))
+        except ValueError:
+            continue
+        delta = abs(ts - qso_ts)
+        if delta > PSK_MAX_DELTA_SECONDS:
+            continue
+        for role in ("receiver", "sender"):
+            if rep.get(role + "callsign", "").strip().upper() != callsign:
+                continue
+            grid = rep.get(role + "locator", "").strip().upper()
+            if not is_valid_gridsquare(grid):
+                continue
+            key = (delta, 0 if role == "receiver" else 1)
+            if best is None or key < best[0]:
+                best = (key, grid, ts, role)
+    if best is None:
+        return None
+    return best[1], datetime.fromtimestamp(best[2], tz=timezone.utc), best[3]
+
+
+_CALL_SUFFIXES = {"P", "M", "MM", "AM", "QRP", "A", "B", "LH", "T", "R"}
+
+
+def callsign_variants(callsign):
+    """[exact callsign, home callsign]. 'ON/PD2PC' and 'PD2PC/P' both give
+    'PD2PC' as second entry; a plain callsign gives just itself."""
+    call = (callsign or "").strip().upper()
+    out = [call] if call else []
+    parts = [p for p in call.split("/") if p and p not in _CALL_SUFFIXES]
+    parts = [p for p in parts if any(c.isdigit() for c in p)] or parts
+    if parts:
+        home = max(parts, key=len)
+        if home != call and home not in out:
+            out.append(home)
+    return out
+
+
+def _psk_lookup_variants(variants, qso_dt):
+    """First PSK Reporter hit over the callsign variants, or None."""
+    for var in variants:
+        hit = psk_pick_grid(var, _psk_fetch(var), qso_dt)
+        if hit:
+            return hit + (var,)
+    return None
+
+
+def lookup_grid_online(callsign, qso_dt, username, password, now=None):
+    """Locator for a callsign: PSK Reporter first (report near the QSO time),
+    then QRZ.com. A callsign with a prefix or suffix (ON/PD2PC, PD2PC/P) is
+    also tried as its home callsign. -> (grid, explanation in Dutch). Raises
+    QrzError (also QrzNietIngesteld) or NET_EXCEPTIONS when QRZ.com is needed
+    and fails."""
+    variants = callsign_variants(callsign)
+    if not variants:
+        raise QrzError("Dit record heeft geen roepletter.")
+    callsign = variants[0]
+    now = now or datetime.now(timezone.utc)
+    note = ""
+    if qso_dt is None:
+        note = "PSK Reporter overgeslagen: datum/tijd van het QSO ontbreekt."
+    elif now - qso_dt > timedelta(seconds=PSK_WINDOW_SECONDS):
+        note = ("PSK Reporter overgeslagen: het QSO is ouder dan 24 uur en "
+                "PSK Reporter bewaart niet langer.")
+    else:
+        try:
+            hit = _psk_lookup_variants(variants, qso_dt)
+            if hit:
+                grid, when, role, used = hit
+                minutes = int(round((when - qso_dt).total_seconds() / 60))
+                if minutes == 0:
+                    verschil = "op het tijdstip van het QSO"
+                elif abs(minutes) < 90:
+                    verschil = f"{abs(minutes)} min {'na' if minutes > 0 else 'voor'} het QSO"
+                else:
+                    verschil = (f"{abs(minutes) / 60:.1f} uur "
+                                f"{'na' if minutes > 0 else 'voor'} het QSO")
+                wat = ("ingestelde locator van het station zelf" if role == "receiver"
+                       else "door het station uitgezonden locator")
+                als = f" als {used}" if used != callsign else ""
+                return grid, (f"via PSK Reporter ({wat}{als}, rapport van "
+                              f"{when:%H:%M} UTC, {verschil})")
+            gezocht = " / ".join(variants)
+            note = (f"Geen PSK Reporter-rapport van {gezocht} rond het QSO gevonden "
+                    "(het station rapporteert niet, of niet in dit tijdvak).")
+        except PskError as exc:
+            note = str(exc)
+        except NET_EXCEPTIONS as exc:
+            note = "PSK Reporter niet bereikbaar: " + describe_net_error(exc)
+    if not username or not password:
+        raise QrzNietIngesteld(
+            f"{note} Vul voor de terugval je QRZ.com-gegevens in bij Instellingen.")
+    last_error = None
+    for var in variants:
+        try:
+            grid = qrz_lookup_grid(var, username, password)
+        except QrzError as exc:
+            if "niet gevonden" in str(exc) and var != variants[-1]:
+                last_error = exc
+                continue
+            raise QrzError(f"{note} {exc}".strip())
+        als = f" (als {var})" if var != callsign else ""
+        return grid, ("bij QRZ.com" + als + ". Let op: dat is het adres uit QRZ.com; "
+                      "het station kan elders actief zijn geweest. " + note)
+    raise QrzError(f"{note} {last_error}".strip())
 
 
 # ---------------------------------------------------------------------------
@@ -1482,9 +1682,10 @@ class SettingsDialog(tk.Toplevel):
             ttk.Entry(frame, textvariable=var, width=20, show="*" if hide else "").grid(
                 row=row, column=1, sticky="w", pady=3)
             row += 1
-        ttk.Label(frame, text="Alleen nodig om een ontbrekende locator (bijv. ZZ00) op te zoeken.\n"
-                              "Vereist een QRZ.com XML-abonnement. Het wachtwoord wordt in het\n"
-                              "instellingenbestand op deze computer bewaard (niet versleuteld).",
+        ttk.Label(frame, text="Een ontbrekende locator (bijv. ZZ00) wordt eerst bij PSK Reporter gezocht\n"
+                              "(geen account nodig, alleen QSO's van de laatste 24 uur) en anders\n"
+                              "bij QRZ.com. Voor QRZ.com is een XML-abonnement nodig; het wachtwoord\n"
+                              "wordt in het instellingenbestand op deze computer bewaard (niet versleuteld).",
                   style="Zacht.TLabel", justify="left").grid(
             row=row, column=0, columnspan=4, sticky="w", pady=(2, 0))
         row += 1
@@ -1670,8 +1871,8 @@ class EditRecordDialog(tk.Toplevel):
 
         self.var_feedback = tk.StringVar()
         self.feedback_label = ttk.Label(frame, textvariable=self.var_feedback,
-                                         style="Fout.TLabel", wraplength=260, justify="left")
-        self.feedback_label.grid(row=row, column=0, columnspan=2, sticky="w", pady=(8, 0))
+                                         style="Fout.TLabel", wraplength=400, justify="left")
+        self.feedback_label.grid(row=row, column=0, columnspan=3, sticky="w", pady=(8, 0))
         row += 1
 
         btn_frame = ttk.Frame(frame)
@@ -1723,27 +1924,24 @@ class EditRecordDialog(tk.Toplevel):
             self.btn_save.configure(state="normal")
 
     def lookup_grid(self):
-        """Look the locator of this QSO's callsign up at QRZ.com (background
-        thread, so the window stays responsive)."""
+        """Look the locator of this QSO's callsign up: PSK Reporter first (a
+        reception report near the QSO time), then QRZ.com (background thread,
+        so the window stays responsive)."""
         user = self.settings.get("qrz_username", "")
         password = self.settings.get("qrz_password", "")
         call = self.vars["call"].get().strip()
-        if not user or not password:
-            self.var_feedback.set("Vul eerst je QRZ.com-gegevens in bij Instellingen.")
-            self.feedback_label.configure(style="Fout.TLabel")
-            if self.on_open_settings and messagebox.askyesno(
-                    APP_NAME, "Er zijn nog geen QRZ.com-gegevens ingevuld.\n"
-                              "Instellingen nu openen?", parent=self):
-                self.on_open_settings()
-            return
+        qso_dt = record_datetime_utc({"qso_date": self.vars["qso_date"].get(),
+                                      "time_on": self.vars["time_on"].get()})
         self.btn_lookup.configure(state="disabled")
-        self.var_feedback.set(f"{call} opzoeken bij QRZ.com...")
+        self.var_feedback.set(f"{call} opzoeken (PSK Reporter, daarna QRZ.com)...")
         self.feedback_label.configure(style="Zacht.TLabel")
         box = []
 
         def work():
             try:
-                box.append(("ok", qrz_lookup_grid(call, user, password)))
+                box.append(("ok", lookup_grid_online(call, qso_dt, user, password)))
+            except QrzNietIngesteld as exc:
+                box.append(("geen_qrz", str(exc)))
             except QrzError as exc:
                 box.append(("fout", str(exc)))
             except NET_EXCEPTIONS as exc:
@@ -1760,13 +1958,18 @@ class EditRecordDialog(tk.Toplevel):
             self.btn_lookup.configure(state="normal")
             soort, waarde = box[0]
             if soort == "ok":
-                self.vars["gridsquare"].set(waarde)   # also re-validates
-                self.var_feedback.set(f"Locator {waarde} gevonden bij QRZ.com. "
+                grid, bron = waarde
+                self.vars["gridsquare"].set(grid)   # also re-validates
+                self.var_feedback.set(f"Locator {grid} gevonden {bron}\n"
                                       "Klik op Opslaan om over te nemen.")
                 self.feedback_label.configure(style="Goed.TLabel")
             else:
                 self.var_feedback.set(waarde)
                 self.feedback_label.configure(style="Fout.TLabel")
+                if soort == "geen_qrz" and self.on_open_settings and messagebox.askyesno(
+                        APP_NAME, "Er zijn nog geen QRZ.com-gegevens ingevuld.\n"
+                                  "Instellingen nu openen?", parent=self):
+                    self.on_open_settings()
 
         self.after(200, poll)
 
